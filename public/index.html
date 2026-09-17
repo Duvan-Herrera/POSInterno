@@ -54,13 +54,7 @@
   <div id="modal-liberar-mesa" class="modal-fondo" style="display:none;">
     <div class="modal">
       <h3 style="margin-top:0; color:#a32d2d;">Liberar <span id="liberar-etiqueta"></span> por la fuerza</h3>
-      <p style="font-size:13px; color:#7a6650;">Úsalo solo si la mesa quedó atascada por un error, sin cliente real. No borra ninguna cuenta con platos pendientes de verdad — solo desliga la mesa. Requiere PIN de administrador.</p>
-
-      <label style="font-size:13px;">Autorizado por</label>
-      <input type="text" id="liberar-autorizado" style="width:100%; margin-bottom:10px;">
-
-      <label style="font-size:13px;">Motivo (obligatorio)</label>
-      <textarea id="liberar-motivo" style="width:100%; margin-bottom:10px; min-height:50px; border:2px solid #d9c49c; border-radius:8px; padding:8px; font-size:14px;"></textarea>
+      <p style="font-size:13px; color:#7a6650;">Úsalo solo si la mesa quedó atascada por un error, sin cliente real. No borra ninguna cuenta con platos pendientes de verdad — solo desliga la mesa.</p>
 
       <label style="font-size:13px;">PIN de administrador</label>
       <input type="password" id="liberar-pin" style="width:100%; margin-bottom:10px;">
@@ -215,21 +209,17 @@
     function abrirLiberarMesa(puntoId, etiqueta) {
       puntoParaLiberar = puntoId;
       document.getElementById('liberar-etiqueta').textContent = etiqueta;
-      document.getElementById('liberar-autorizado').value = '';
-      document.getElementById('liberar-motivo').value = '';
       document.getElementById('liberar-pin').value = '';
       document.getElementById('liberar-error').textContent = '';
       document.getElementById('modal-liberar-mesa').style.display = 'flex';
     }
 
     async function confirmarLiberarMesa() {
-      const autorizado_por = document.getElementById('liberar-autorizado').value.trim();
-      const motivo = document.getElementById('liberar-motivo').value.trim();
       const pin = document.getElementById('liberar-pin').value;
       const errorEl = document.getElementById('liberar-error');
 
-      if (!autorizado_por || !motivo || !pin) {
-        errorEl.textContent = 'Todos los campos son obligatorios, incluyendo el PIN.';
+      if (!pin) {
+        errorEl.textContent = 'Ingresa el código de administrador.';
         return;
       }
 
@@ -237,7 +227,7 @@
         const res = await fetch(`/api/puntos/${puntoParaLiberar}/liberar`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ autorizado_por, motivo, pin }),
+          body: JSON.stringify({ pin }),
         });
         const datos = await res.json();
         if (!res.ok) throw new Error(datos.error);

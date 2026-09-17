@@ -93,12 +93,8 @@ async function anularFacturaCompleta(numeroFactura, datos) {
 async function liberarMesaForzado(puntoId, datos) {
   const { pin, autorizadoPor, motivo } = datos;
 
-  if (!motivo || !motivo.trim()) {
-    throw new Error('El motivo es obligatorio');
-  }
-  if (!autorizadoPor || !autorizadoPor.trim()) {
-    throw new Error('Se necesita el nombre de quien autoriza');
-  }
+  const autorizadoFinal = autorizadoPor && autorizadoPor.trim() ? autorizadoPor.trim() : 'Administrador (PIN)';
+  const motivoFinal = motivo && motivo.trim() ? motivo.trim() : 'Mesa liberada por PIN de administrador';
 
   verificarPin(pin);
 
@@ -124,7 +120,7 @@ async function liberarMesaForzado(puntoId, datos) {
       `INSERT INTO historial_liberaciones_mesa
          (punto_id, etiqueta, estado_anterior, cuenta_afectada_id, autorizado_por, motivo)
        VALUES ($1,$2,$3,$4,$5,$6)`,
-      [puntoId, punto.etiqueta, punto.estado, cuenta ? cuenta.id : null, autorizadoPor, motivo.trim()]
+      [puntoId, punto.etiqueta, punto.estado, cuenta ? cuenta.id : null, autorizadoFinal, motivoFinal]
     );
 
     return { cuentaAfectadaId: cuenta ? cuenta.id : null };

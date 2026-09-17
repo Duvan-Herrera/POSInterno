@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS insumos (
   unidades_vendidas REAL NOT NULL DEFAULT 0 -- se resetea a 0 cada vez que se rellena stock
 );
 
+-- ALTER en vez de solo en el CREATE, para que se agregue sola en bases que ya existían
+-- (como tu Supabase) sin tener que tocar nada a mano — se vuelve a correr cada arranque.
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS consumo_interno REAL NOT NULL DEFAULT 0;
+
 -- Receta: cuánto insumo consume un plato/trago cada vez que se vende
 CREATE TABLE IF NOT EXISTS receta_insumo (
   id SERIAL PRIMARY KEY,

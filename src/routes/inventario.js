@@ -197,7 +197,7 @@ router.put('/insumos/:id', async (req, res) => {
   await db.run(
     `UPDATE insumos
      SET nombre = $1, categoria = $2, unidad_medida = $3, stock_actual = $4, stock_inicial = $4,
-         unidades_vendidas = 0, proveedor_id = $5
+         unidades_vendidas = 0, consumo_interno = 0, proveedor_id = $5
      WHERE id = $6`,
     [
       nombre || insumo.nombre,

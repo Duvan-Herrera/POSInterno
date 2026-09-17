@@ -62,7 +62,7 @@ async function rellenarStock(insumoId, cantidad) {
   const ahora = habia + cantidad;
 
   await dbDefault.run(
-    'UPDATE insumos SET stock_actual = $1, stock_inicial = $1, unidades_vendidas = 0 WHERE id = $2',
+    'UPDATE insumos SET stock_actual = $1, stock_inicial = $1, unidades_vendidas = 0, consumo_interno = 0 WHERE id = $2',
     [ahora, insumoId]
   );
 
@@ -153,10 +153,10 @@ async function registrarConsumoInterno(insumoId, cantidad, motivo) {
   const insumo = await dbDefault.get('SELECT * FROM insumos WHERE id = $1', [insumoId]);
   if (!insumo) throw new Error('Producto no encontrado');
 
-  await dbDefault.run('UPDATE insumos SET stock_actual = stock_actual - $1 WHERE id = $2', [
-    cantidad,
-    insumoId,
-  ]);
+  await dbDefault.run(
+    'UPDATE insumos SET stock_actual = stock_actual - $1, consumo_interno = consumo_interno + $1 WHERE id = $2',
+    [cantidad, insumoId]
+  );
 
   await dbDefault.run(
     `INSERT INTO consumos_internos (insumo_id, nombre_insumo, cantidad, motivo)
