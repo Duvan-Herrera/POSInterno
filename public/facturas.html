@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Facturas · Rancho del Marisco</title>
+<link rel="stylesheet" href="/css/estilo.css">
+<style>
+  .campo-fecha { display:flex; flex-direction:column; gap:4px; }
+  .campo-fecha label { font-size:12px; color:#7a6650; }
+  .fila-factura { cursor:pointer; }
+  .fila-factura:hover { border-color:#c1522e; }
+  .recibo { font-family:'Courier New', monospace; background:#fffaf0; border:2px solid #d9c49c; border-radius:10px; padding:20px; max-width:360px; margin:0 auto; }
+  .recibo h2 { text-align:center; margin:0 0 4px; font-family:inherit; }
+  .recibo .centrado { text-align:center; }
+  .recibo hr { border:none; border-top:1px dashed #b4a37c; margin:12px 0; }
+  .recibo .linea-item { display:flex; justify-content:space-between; font-size:14px; margin-bottom:4px; }
+  @media print {
+    @page { size: 80mm auto; margin: 2mm; }
+    html, body { width: 80mm; margin: 0; background: #fff !important; }
+    .contenido, .barra-superior { display:none !important; }
+    #modal-confirmar-eliminar, #modal-anular { display:none !important; }
+    .no-imprimir { display:none !important; }
+    #modal-recibo {
+      position:static !important;
+      background:none !important;
+      display:block !important;
+      align-items:initial !important;
+      justify-content:initial !important;
+    }
+    #modal-recibo .modal {
+      box-shadow:none; width:100%; max-width:100%; max-height:none;
+      margin:0; padding:0; border-radius:0;
+    }
+    .recibo {
+      background:none; border:none; border-radius:0; box-shadow:none;
+      padding:0; max-width:100%; margin:0; font-size:12px;
+    }
+    .recibo hr { border-top:1px dashed #999; }
+  }
+</style>
+</head>
+<body>
+  <div class="barra-superior">
+    <span class="marca">Rancho del Marisco</span>
+    <button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav">
+      <a href="/">Mesas</a>
+      <a href="/facturas.html" class="activo">Facturas</a>
+      <a href="/inventario.html">Inventario</a>
+      <a href="/informe-inventario.html">Informe Inventario</a>
+      <a href="/reportes.html">Reportes</a>
+    </nav>
+  </div>
+
+  <div class="contenido">
+    <div style="display:flex; gap:14px; margin-bottom:16px; flex-wrap:wrap; align-items:flex-end;">
+      <div class="campo-fecha">
+        <label>Desde</label>
+        <input type="text" id="filtro-desde" placeholder="dd/mm/aaaa" maxlength="10" oninput="enmascararFecha(this)">
+      </div>
+      <div class="campo-fecha">
+        <label>Hasta</label>
+        <input type="text" id="filtro-hasta" placeholder="dd/mm/aaaa" maxlength="10" oninput="enmascararFecha(this)">
+      </div>
+      <div class="campo-fecha">
+        <label>Número de factura</label>
+        <input type="text" id="filtro-texto" placeholder="F-20260911-1234">
+      </div>
+      <button class="boton pequeno" onclick="buscar()">Buscar</button>
+    </div>
+    <div id="lista-facturas"></div>
+  </div>
+
+  <div id="modal-recibo" class="modal-fondo" style="display:none;">
+    <div class="modal" style="width:380px;">
+      <div id="contenido-recibo"></div>
+      <div class="no-imprimir" style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;">
+        <button class="boton" onclick="window.print()">Imprimir</button>
+        <button class="boton secundario accion-si-activa" onclick="modificarCuentaActual()">Modificar cuenta</button>
+        <button class="boton secundario accion-si-activa" onclick="abrirAnulacion()" style="border-color:#a32d2d; color:#a32d2d;">Anular factura por completo</button>
+        <button class="boton secundario" onclick="cerrarRecibo()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-confirmar-eliminar" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <p style="margin-top:0;">¿Modificar esta cuenta? Los platos vuelven a quedar pendientes y, si la mesa se había cerrado, se reabre. Úsalo para corregir un error de cobro.</p>
+      <div style="display:flex; gap:8px;">
+        <button class="boton" onclick="confirmarEliminar()">Sí, modificar</button>
+        <button class="boton secundario" onclick="document.getElementById('modal-confirmar-eliminar').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-anular" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <h3 style="margin-top:0; color:#a32d2d;">Anular factura por completo</h3>
+      <p style="font-size:13px; color:#7a6650;">Esta acción es permanente y queda guardada en auditoría.</p>
+
+      <label style="font-size:13px; display:flex; align-items:center; gap:8px; margin-bottom:14px;">
+        <input type="checkbox" id="anular-preparado">
+        La cocina ya había preparado estos platos
+      </label>
+
+      <label style="font-size:13px;">Código de administrador</label>
+      <input type="password" id="anular-pin" style="width:100%; margin-bottom:10px;">
+
+      <p id="anular-error" style="font-size:13px; color:#a32d2d;"></p>
+
+      <div style="display:flex; gap:8px;">
+        <button class="boton" onclick="confirmarAnulacion()" style="background:#a32d2d;">Confirmar anulación</button>
+        <button class="boton secundario" onclick="cerrarAnulacion()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/nav.js"></script>
+  <script src="/js/dialogos.js"></script>
+  <script>
+    let facturaActual = null;
+
+    // Fuerza el formato dd/mm/aaaa sin depender de la configuración regional de Windows
+    function enmascararFecha(input) {
+      let digitos = input.value.replace(/\D/g, '').slice(0, 8);
+      let resultado = digitos;
+      if (digitos.length > 4) {
+        resultado = `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
+      } else if (digitos.length > 2) {
+        resultado = `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
+      }
+      input.value = resultado;
+    }
+
+    // Convierte dd/mm/aaaa (lo que escribe el usuario) a aaaa-mm-dd (lo que espera la base de datos)
+    function fechaAIso(texto) {
+      const partes = texto.split('/');
+      if (partes.length !== 3 || partes[2].length !== 4) return null;
+      const [d, m, y] = partes;
+      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    }
+
+    // Convierte aaaa-mm-dd hh:mm:ss (lo que devuelve la base de datos) a dd/mm/aaaa hh:mm
+    function fechaALegible(texto) {
+      const [fecha, hora] = texto.split(' ');
+      const [y, m, d] = fecha.split('-');
+      return `${d}/${m}/${y}${hora ? ' ' + hora.slice(0, 5) : ''}`;
+    }
+
+    async function buscar() {
+      const desdeTexto = document.getElementById('filtro-desde').value;
+      const hastaTexto = document.getElementById('filtro-hasta').value;
+      const texto = document.getElementById('filtro-texto').value;
+
+      const parametros = new URLSearchParams();
+      const desdeIso = fechaAIso(desdeTexto);
+      const hastaIso = fechaAIso(hastaTexto);
+      if (desdeTexto && !desdeIso) return avisar('La fecha "Desde" no es válida. Usa el formato dd/mm/aaaa.');
+      if (hastaTexto && !hastaIso) return avisar('La fecha "Hasta" no es válida. Usa el formato dd/mm/aaaa.');
+      if (desdeIso) parametros.set('desde', desdeIso);
+      if (hastaIso) parametros.set('hasta', hastaIso + ' 23:59:59');
+      if (texto) parametros.set('texto', texto);
+
+      const facturas = await apiGet(`/facturas?${parametros.toString()}`);
+      const lista = document.getElementById('lista-facturas');
+
+      lista.innerHTML = facturas
+        .map(
+          (f) => `
+        <div class="fila fila-factura" onclick="verRecibo('${f.numero_factura}')" style="${f.estado === 'anulada' ? 'opacity:0.6;' : ''}">
+          <div>
+            <div><strong>${f.numero_factura}</strong> ${f.estado === 'anulada' ? '<span class="pill bajo">ANULADA</span>' : ''}</div>
+            <div style="font-size:12px; color:#7a6650;">${f.mesas || 'sin mesa'} · ${fechaALegible(f.fecha)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div>₡${formatoMoneda(f.monto_total)}</div>
+            <div style="font-size:12px; color:#7a6650;">${f.metodo_pago}</div>
+          </div>
+        </div>`
+        )
+        .join('') || '<p style="color:#a5947a;">No se encontraron facturas.</p>';
+    }
+
+    async function verRecibo(numero) {
+      const f = await apiGet(`/facturas/${numero}`);
+      facturaActual = numero;
+
+      const nombresClientes = [...new Set(f.items.map((i) => i.subcuenta_nombre).filter(Boolean))];
+
+      const filasItems = f.items
+        .map((item) => {
+          const nombre = item.tamano ? `${item.plato_nombre} (${item.tamano})` : item.plato_nombre;
+          const persona =
+            nombresClientes.length > 1 && item.subcuenta_nombre ? ` · ${item.subcuenta_nombre}` : '';
+          return `<div class="linea-item"><span>${item.cantidad} × ${nombre}${persona}</span><span>₡${formatoMoneda(item.precio_unitario * item.cantidad)}</span></div>`;
+        })
+        .join('');
+
+      const filasMetodos = f.metodos
+        .map((m) => `<div class="linea-item"><span>${m.metodo_pago}</span><span>₡${formatoMoneda(m.monto)}</span></div>`)
+        .join('');
+
+      const lineaCliente =
+        nombresClientes.length === 1
+          ? `Cliente: ${nombresClientes[0]}<br>`
+          : nombresClientes.length > 1
+          ? `Clientes: ${nombresClientes.join(', ')}<br>`
+          : '';
+
+      document.getElementById('contenido-recibo').innerHTML = `
+        <div class="recibo">
+          <h2>Rancho del Marisco</h2>
+          <p class="centrado">Bar y restaurante</p>
+          ${f.estado === 'anulada' ? '<p class="centrado" style="color:#a32d2d; font-weight:700;">*** FACTURA ANULADA ***</p>' : ''}
+          <hr>
+          <p>Factura: ${f.numero_factura}<br>
+          Fecha: ${fechaALegible(f.fecha)}<br>
+          ${f.mesas || 'Sin mesa'}<br>
+          ${lineaCliente}</p>
+          <hr>
+          ${filasItems}
+          <hr>
+          <div class="linea-item" style="font-weight:700; font-size:16px;"><span>Total</span><span>₡${formatoMoneda(f.monto_total)}</span></div>
+          <hr>
+          <p style="font-size:13px; margin:0 0 4px;">Forma de pago:</p>
+          ${filasMetodos}
+          <hr>
+          <p class="centrado" style="font-size:13px;">Muchas gracias por su visita<br>Tel. 6407-0843</p>
+        </div>`;
+
+      document.querySelectorAll('.accion-si-activa').forEach((btn) => {
+        btn.style.display = f.estado === 'anulada' ? 'none' : '';
+      });
+
+      document.getElementById('modal-recibo').style.display = 'flex';
+    }
+
+    function cerrarRecibo() {
+      document.getElementById('modal-recibo').style.display = 'none';
+      facturaActual = null;
+    }
+
+    function modificarCuentaActual() {
+      document.getElementById('modal-confirmar-eliminar').style.display = 'flex';
+    }
+
+    async function confirmarEliminar() {
+      document.getElementById('modal-confirmar-eliminar').style.display = 'none';
+      if (!facturaActual) return;
+      await apiDelete(`/facturas/${facturaActual}`);
+      cerrarRecibo();
+      buscar();
+    }
+
+    function abrirAnulacion() {
+      document.getElementById('anular-preparado').checked = false;
+      document.getElementById('anular-pin').value = '';
+      document.getElementById('anular-error').textContent = '';
+      document.getElementById('modal-anular').style.display = 'flex';
+    }
+
+    function cerrarAnulacion() {
+      document.getElementById('modal-anular').style.display = 'none';
+    }
+
+    async function confirmarAnulacion() {
+      const ya_se_preparo = document.getElementById('anular-preparado').checked;
+      const pin = document.getElementById('anular-pin').value;
+      const errorEl = document.getElementById('anular-error');
+
+      if (!pin) {
+        errorEl.textContent = 'Ingresa el código de administrador.';
+        return;
+      }
+
+      try {
+        await fetch(`/api/facturas/${facturaActual}/anular`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ya_se_preparo, pin }),
+        }).then(async (res) => {
+          if (!res.ok) throw new Error((await res.json()).error);
+        });
+
+        cerrarAnulacion();
+        cerrarRecibo();
+        buscar();
+      } catch (err) {
+        errorEl.textContent = err.message;
+      }
+    }
+
+    buscar();
+  </script>
+</body>
+</html>

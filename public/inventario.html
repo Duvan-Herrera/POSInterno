@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario · Rancho del Marisco</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+  <div class="barra-superior">
+    <span class="marca">Rancho del Marisco</span>
+    <button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav">
+      <a href="/">Mesas</a>
+      <a href="/facturas.html">Facturas</a>
+      <a href="/inventario.html" class="activo">Inventario</a>
+      <a href="/informe-inventario.html">Informe Inventario</a>
+      <a href="/reportes.html">Reportes</a>
+    </nav>
+  </div>
+
+  <div class="contenido">
+    <div class="seccion-titulo">Proveedores</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; align-items:flex-end;">
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Nombre</label>
+        <input type="text" id="nuevo-prov-nombre" placeholder="ej. Distribuidora La Central" style="width:200px;">
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Contacto</label>
+        <input type="text" id="nuevo-prov-contacto" placeholder="ej. Marco Ureña" style="width:160px;">
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Teléfono</label>
+        <input type="text" id="nuevo-prov-telefono" placeholder="ej. 8888-1234" style="width:140px;">
+      </div>
+      <button class="boton secundario" onclick="agregarProveedor()">Agregar proveedor</button>
+    </div>
+
+    <div class="seccion-titulo">Agregar producto al inventario</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; align-items:flex-end;">
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Nombre</label>
+        <input type="text" id="nuevo-nombre" placeholder="ej. Cerveza Imperial" style="width:200px;">
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Categoría</label>
+        <select id="nuevo-categoria">
+          <option value="cervezas">Cervezas</option>
+          <option value="licores">Licores</option>
+          <option value="gaseosas">Gaseosas</option>
+          <option value="otros">Otros</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Unidad</label>
+        <select id="nuevo-unidad">
+          <option value="unidad">Unidad</option>
+          <option value="botella">Botella</option>
+          <option value="six-pack">Six-pack</option>
+          <option value="caja">Caja</option>
+          <option value="litro">Litro</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Proveedor</label>
+        <select id="nuevo-proveedor"><option value="">Sin proveedor</option></select>
+      </div>
+      <div>
+        <label style="font-size:13px; color:#7a6650; display:block;">Stock inicial</label>
+        <input type="number" id="nuevo-stock" value="0" style="width:100px;">
+      </div>
+      <button class="boton" onclick="agregarProducto()">Agregar</button>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:30px; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+      <div class="seccion-titulo" style="margin:0;">Existencias</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="boton secundario" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
+        <button class="boton secundario" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
+        <button class="boton" onclick="confirmarRellenarTodos()">Rellenar Stock</button>
+      </div>
+    </div>
+    <p style="font-size:13px; color:#7a6650; margin-top:-8px;">Pon la cantidad que llegó junto a cada producto y dale "Rellenar Stock" arriba — se actualizan todos de una vez.</p>
+    <div id="categorias"></div>
+  </div>
+
+  <div id="modal-editar" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <h3 style="margin-top:0;">Editar producto</h3>
+      <label style="font-size:13px;">Nombre</label>
+      <input type="text" id="editar-nombre" style="width:100%; margin-bottom:10px;">
+      <label style="font-size:13px;">Categoría</label>
+      <select id="editar-categoria" style="width:100%; margin-bottom:10px;">
+        <option value="cervezas">Cervezas</option>
+        <option value="licores">Licores</option>
+        <option value="gaseosas">Gaseosas</option>
+        <option value="otros">Otros</option>
+      </select>
+      <label style="font-size:13px;">Unidad</label>
+      <select id="editar-unidad" style="width:100%; margin-bottom:10px;">
+        <option value="unidad">Unidad</option>
+        <option value="botella">Botella</option>
+        <option value="six-pack">Six-pack</option>
+        <option value="caja">Caja</option>
+        <option value="litro">Litro</option>
+      </select>
+      <label style="font-size:13px;">Proveedor</label>
+      <select id="editar-proveedor" style="width:100%; margin-bottom:10px;"><option value="">Sin proveedor</option></select>
+      <label style="font-size:13px;">Cantidad actual (corrige aquí si estaba mal)</label>
+      <input type="number" id="editar-stock" style="width:100%; margin-bottom:6px;">
+      <p style="font-size:12px; color:#a5947a; margin-top:0; margin-bottom:14px;">Al guardar, esto se vuelve el nuevo punto de partida y "vendidas" reinicia a 0.</p>
+      <div style="display:flex; gap:8px;">
+        <button class="boton" onclick="guardarEdicion()">Guardar</button>
+        <button class="boton secundario" onclick="document.getElementById('modal-editar').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/nav.js"></script>
+  <script src="/js/dialogos.js"></script>
+  <script>
+    let insumos = [];
+    let proveedores = [];
+    let editandoId = null;
+
+    async function cargar() {
+      [insumos, proveedores] = await Promise.all([apiGet('/insumos'), apiGet('/proveedores')]);
+
+      const opcionesProveedor =
+        '<option value="">Sin proveedor</option>' +
+        proveedores.map((p) => `<option value="${p.id}">${p.nombre}</option>`).join('');
+      document.getElementById('nuevo-proveedor').innerHTML = opcionesProveedor;
+      document.getElementById('editar-proveedor').innerHTML = opcionesProveedor;
+
+      const categorias = [...new Set(insumos.map((i) => i.categoria))];
+      const contenedor = document.getElementById('categorias');
+      contenedor.innerHTML = '';
+
+      if (insumos.length === 0) {
+        contenedor.innerHTML = '<p style="color:#a5947a;">Todavía no has agregado ningún producto. Usa el formulario de arriba.</p>';
+        return;
+      }
+
+      for (const categoria of categorias) {
+        const titulo = document.createElement('div');
+        titulo.className = 'seccion-titulo';
+        titulo.textContent = categoria.replace('_', ' ');
+        contenedor.appendChild(titulo);
+
+        for (const insumo of insumos.filter((i) => i.categoria === categoria)) {
+          const fila = document.createElement('div');
+          fila.className = 'fila';
+          fila.style.flexWrap = 'wrap';
+          fila.innerHTML = `
+            <div>
+              <div style="font-weight:700; font-size:17px;">${insumo.nombre}</div>
+              <div style="font-size:15px; color:#7a6650; margin-top:4px;">
+                Inicial: ${formatoNumero(insumo.stock_inicial)} ${insumo.unidad_medida}
+                &nbsp;·&nbsp; Vendidas: ${formatoNumero(insumo.unidades_vendidas)}
+                &nbsp;·&nbsp; <strong style="color:#4a3324;">Queda: ${formatoNumero(insumo.stock_actual)}</strong>
+              </div>
+              <div style="font-size:13px; color:#a5947a; margin-top:2px;">
+                Proveedor: ${insumo.proveedor_nombre || 'sin asignar'}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div style="display:flex; flex-direction:column; align-items:center;">
+                <label style="font-size:11px; color:#7a6650;">Cant. a rellenar</label>
+                <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:80px; text-align:center;">
+              </div>
+              <button class="boton secundario pequeno" onclick="abrirEditar(${insumo.id})">Editar</button>
+              <button class="boton secundario pequeno" style="border-color:#a32d2d; color:#a32d2d;" onclick="quitarProducto(${insumo.id}, '${insumo.nombre}')">Quitar</button>
+            </div>
+          `;
+          contenedor.appendChild(fila);
+        }
+      }
+    }
+
+    function formatoNumero(valor) {
+      return Number(valor % 1 === 0 ? valor : valor.toFixed(2));
+    }
+
+    async function agregarProveedor() {
+      const nombre = document.getElementById('nuevo-prov-nombre').value.trim();
+      const contacto = document.getElementById('nuevo-prov-contacto').value.trim();
+      const telefono = document.getElementById('nuevo-prov-telefono').value.trim();
+
+      if (!nombre) {
+        avisar('Ponle un nombre al proveedor.');
+        return;
+      }
+
+      await apiPost('/proveedores', { nombre, contacto, telefono });
+      document.getElementById('nuevo-prov-nombre').value = '';
+      document.getElementById('nuevo-prov-contacto').value = '';
+      document.getElementById('nuevo-prov-telefono').value = '';
+      cargar();
+    }
+
+    async function agregarProducto() {
+      const nombre = document.getElementById('nuevo-nombre').value.trim();
+      const categoria = document.getElementById('nuevo-categoria').value;
+      const unidad_medida = document.getElementById('nuevo-unidad').value;
+      const proveedor_id = document.getElementById('nuevo-proveedor').value || null;
+      const stock_actual = Number(document.getElementById('nuevo-stock').value) || 0;
+
+      if (!nombre) {
+        avisar('Ponle un nombre al producto.');
+        return;
+      }
+
+      await apiPost('/insumos', { nombre, categoria, unidad_medida, proveedor_id, stock_actual });
+      document.getElementById('nuevo-nombre').value = '';
+      document.getElementById('nuevo-stock').value = 0;
+      cargar();
+    }
+
+    // --- Enviar informe de lo vendido, para poder decidir cuánto pedir ---
+    async function enviarInformeVentas() {
+      try {
+        const resultado = await apiPost('/insumos/enviar-informe-ventas', {});
+        await avisar(`Informe enviado a ${resultado.destinatario}. Revisa el correo, trae también el Excel adjunto por categoría.`);
+      } catch (err) {
+        await avisar('No se pudo enviar el informe: ' + err.message);
+      }
+    }
+
+    // --- Enviar informe de TODO lo rellenado hoy, junto en un solo archivo ---
+    async function enviarInformeReabastecimiento() {
+      try {
+        const resultado = await apiPost('/insumos/enviar-informe-reabastecimiento', {});
+        const detalle = resultado.reportes
+          .map((r) => `${r.nombre}: ${formatoNumero(r.habia)} + ${formatoNumero(r.seAgrego)} = ${formatoNumero(r.ahora)}`)
+          .join('\n');
+        const avisoCorreo = resultado.exito
+          ? 'Se le avisó al administrador por correo, con el Excel adjunto.'
+          : `No se pudo enviar el correo (${resultado.error || 'sin ADMIN_EMAIL configurado'}).`;
+        await avisar(`Reabastecimiento de hoy (${resultado.reportes.length} productos):\n\n${detalle}\n\n${avisoCorreo}`);
+      } catch (err) {
+        await avisar('No se pudo generar el informe: ' + err.message);
+      }
+    }
+
+    // --- Rellenar Stock: lee la cantidad puesta en cada fila directamente ---
+    async function confirmarRellenarTodos() {
+      const rellenos = Array.from(document.querySelectorAll('.input-rellenar-fila'))
+        .map((input) => ({
+          insumo_id: Number(input.dataset.insumo),
+          cantidad: Number(input.value),
+          input,
+        }))
+        .filter((r) => r.cantidad > 0);
+
+      if (rellenos.length === 0) {
+        avisar('Pon la cantidad que llegó junto a al menos un producto.');
+        return;
+      }
+
+      const detalle = rellenos
+        .map((r) => {
+          const insumo = insumos.find((i) => i.id === r.insumo_id);
+          return `${insumo.nombre}: +${formatoNumero(r.cantidad)} ${insumo.unidad_medida}`;
+        })
+        .join('\n');
+
+      const confirmado = await confirmarAccion(
+        `¿Rellenar estos ${rellenos.length} productos?\n\n${detalle}`,
+        'Sí, rellenar'
+      );
+      if (!confirmado) return;
+
+      const resultado = await apiPost('/insumos/rellenar-multiple', {
+        rellenos: rellenos.map((r) => ({ insumo_id: r.insumo_id, cantidad: r.cantidad })),
+      });
+
+      const avisoCorreo = resultado.correoEnviado
+        ? 'Se le avisó al administrador por correo, con el Excel adjunto.'
+        : `No se pudo enviar el correo (${resultado.correoError || 'sin ADMIN_EMAIL configurado'}), pero el relleno sí quedó guardado en la base de datos.`;
+
+      await avisar(`Se rellenaron ${resultado.reportes.length} productos correctamente.\n\n${avisoCorreo}`);
+      cargar();
+    }
+
+    // --- Editar: corregir nombre, categoría, unidad o la cantidad inicial ---
+    function abrirEditar(insumoId) {
+      const insumo = insumos.find((i) => i.id === insumoId);
+      if (!insumo) return;
+      editandoId = insumoId;
+      document.getElementById('editar-nombre').value = insumo.nombre;
+      document.getElementById('editar-categoria').value = insumo.categoria;
+      document.getElementById('editar-unidad').value = insumo.unidad_medida;
+      document.getElementById('editar-proveedor').value = insumo.proveedor_id || '';
+      document.getElementById('editar-stock').value = insumo.stock_actual;
+      document.getElementById('modal-editar').style.display = 'flex';
+    }
+
+    async function guardarEdicion() {
+      const nombre = document.getElementById('editar-nombre').value.trim();
+      if (!nombre) {
+        avisar('El nombre no puede quedar vacío.');
+        return;
+      }
+      const categoria = document.getElementById('editar-categoria').value;
+      const unidad_medida = document.getElementById('editar-unidad').value;
+      const proveedor_id = document.getElementById('editar-proveedor').value || null;
+      const stock_actual = Number(document.getElementById('editar-stock').value) || 0;
+
+      await apiPut(`/insumos/${editandoId}`, { nombre, categoria, unidad_medida, proveedor_id, stock_actual });
+      document.getElementById('modal-editar').style.display = 'none';
+      cargar();
+    }
+
+    async function quitarProducto(id, nombre) {
+      const confirmado = await confirmarAccion(`¿Dejar de trackear "${nombre}"? Se borra del inventario.`, 'Sí, quitar');
+      if (!confirmado) return;
+      await apiDelete(`/insumos/${id}`);
+      cargar();
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

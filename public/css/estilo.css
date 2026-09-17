@@ -1,0 +1,154 @@
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f7f1e3;
+  color: #3c2a1e;
+  font-size: 18px;
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+.barra-superior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: #fffaf0;
+  border-bottom: 2px solid #d9c49c;
+  position: relative;
+}
+.marca { font-size: 20px; font-weight: 700; color: #4a3324; }
+.nav a {
+  margin-left: 26px;
+  text-decoration: none;
+  color: #7a6650;
+  font-size: 16px;
+}
+.nav a.activo { color: #4a3324; font-weight: 700; border-bottom: 3px solid #c1522e; padding-bottom: 18px; margin-bottom: -20px; }
+
+.menu-toggle {
+  display: none;
+  background: none;
+  border: 2px solid #d9c49c;
+  border-radius: 8px;
+  font-size: 20px;
+  padding: 6px 12px;
+  color: #4a3324;
+  cursor: pointer;
+  line-height: 1;
+}
+
+@media (max-width: 760px) {
+  .marca { font-size: 18px; max-width: 60%; }
+  .menu-toggle { display: block; }
+  .nav {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: 100%; left: 0; right: 0;
+    background: #fffaf0;
+    border-bottom: 2px solid #d9c49c;
+    padding: 8px 20px 16px;
+    z-index: 100;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+  }
+  .nav.menu-abierto { display: flex; }
+  .nav a { margin: 10px 0 0; font-size: 17px; }
+  .nav a.activo { border-bottom: none; padding-bottom: 0; margin-bottom: 10px; border-left: 3px solid #c1522e; padding-left: 10px; }
+}
+
+.contenido { max-width: 1040px; margin: 0 auto; padding: 20px; }
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 480px) {
+  .rejilla, .grid-platos { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+}
+
+.tarjeta {
+  background: #fffaf0;
+  border-radius: 12px;
+  border: 2px solid #d9c49c;
+  padding: 20px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 18px;
+}
+.tarjeta.libre { background: #fffaf0; }
+.tarjeta.ocupada { background: #fbe6df; border-color: #e2734a; }
+.tarjeta.reservada { background: #faeeda; border-color: #ef9f27; }
+.tarjeta.unida { border: 3px solid #c1522e; }
+
+.etiqueta-estado { font-size: 14px; color: #7a6650; margin-top: 6px; }
+
+.seccion-titulo {
+  font-size: 16px;
+  font-weight: 700;
+  color: #7a6650;
+  margin: 30px 0 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fffaf0;
+  border: 2px solid #d9c49c;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+
+.boton {
+  background: #4a3324;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 13px 24px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.boton:hover { background: #5c4130; }
+.boton.secundario { background: transparent; color: #4a3324; border: 2px solid #c9ab7c; }
+.boton.secundario:hover { background: #f3e6cc; }
+.boton.pequeno { padding: 9px 18px; font-size: 15px; }
+.boton.diminuto { padding: 6px 12px; font-size: 13px; }
+.boton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+input, select {
+  padding: 11px 14px;
+  border: 2px solid #d9c49c;
+  border-radius: 8px;
+  font-size: 16px;
+  background: #fffaf0;
+  color: #3c2a1e;
+}
+
+.pill { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 14px; }
+.pill.pendiente { background: #faeeda; color: #854f0b; }
+.pill.pagado { background: #eaf3de; color: #3b6d11; }
+.pill.medio { background: #fdead0; color: #b5620a; }
+.pill.bajo { background: #fbe6df; color: #a3391d; }
+
+.checkbox-item { display: flex; align-items: center; gap: 10px; }
+.checkbox-item input[type="checkbox"] { width: 20px; height: 20px; }
+
+.total-grande { font-size: 30px; font-weight: 700; color: #4a3324; }
+
+.modal-fondo {
+  position: fixed; inset: 0; background: rgba(58,40,26,0.45);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal {
+  background: #fffaf0; border-radius: 14px; padding: 26px; width: 360px;
+  max-height: 80vh; overflow-y: auto; font-size: 17px;
+}
