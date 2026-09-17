@@ -45,19 +45,15 @@ function programarTarea(config) {
 }
 
 // Lee todas las configuraciones activas y las programa al iniciar el servidor
-function inicializarTareasProgramadas() {
-  const configs = db
-    .prepare('SELECT * FROM configuracion_reportes WHERE activo = 1')
-    .all();
+async function inicializarTareasProgramadas() {
+  const configs = await db.all('SELECT * FROM configuracion_reportes WHERE activo = 1');
   for (const config of configs) programarTarea(config);
   console.log(`Reportes automáticos programados: ${configs.length}`);
 }
 
 // Se llama cada vez que se crea o edita una configuración desde la app
-function reprogramar(configId) {
-  const config = db
-    .prepare('SELECT * FROM configuracion_reportes WHERE id = ?')
-    .get(configId);
+async function reprogramar(configId) {
+  const config = await db.get('SELECT * FROM configuracion_reportes WHERE id = $1', [configId]);
   if (!config) {
     detenerTarea(configId);
     return;

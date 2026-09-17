@@ -211,11 +211,13 @@
 
       document.getElementById('contenido-recibo').innerHTML = `
         <div class="recibo">
+          <p class="centrado" style="font-size:11px; font-weight:700; color:#a32d2d; margin:0 0 4px;">*** DOCUMENTO INTERNO DE CONTROL ***</p>
+          <p class="centrado" style="font-size:11px; font-weight:700; color:#a32d2d; margin:0 0 10px;">*** NO VÁLIDO COMO FACTURA ELECTRÓNICA ***</p>
           <h2>Rancho del Marisco</h2>
           <p class="centrado">Bar y restaurante</p>
-          ${f.estado === 'anulada' ? '<p class="centrado" style="color:#a32d2d; font-weight:700;">*** FACTURA ANULADA ***</p>' : ''}
+          ${f.estado === 'anulada' ? '<p class="centrado" style="color:#a32d2d; font-weight:700;">*** ORDEN ANULADA ***</p>' : ''}
           <hr>
-          <p>Factura: ${f.numero_factura}<br>
+          <p>Orden de Consumo #${f.numero_factura}<br>
           Fecha: ${fechaALegible(f.fecha)}<br>
           ${f.mesas || 'Sin mesa'}<br>
           ${lineaCliente}</p>
@@ -228,6 +230,8 @@
           ${filasMetodos}
           <hr>
           <p class="centrado" style="font-size:13px;">Muchas gracias por su visita<br>Tel. 6407-0843</p>
+          <hr>
+          <p class="centrado" style="font-size:10px; color:#7a6650;">Este documento es solo para verificar su consumo.<br>Solicite su Factura Electrónica en la caja.</p>
         </div>`;
 
       document.querySelectorAll('.accion-si-activa').forEach((btn) => {

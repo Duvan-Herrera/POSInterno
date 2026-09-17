@@ -14,14 +14,12 @@ function crearTransportador() {
   });
 }
 
-function obtenerInventarioCompleto() {
-  return db
-    .prepare(
-      `SELECT i.*, p.nombre AS proveedor_nombre
-       FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
-       ORDER BY i.categoria, i.nombre`
-    )
-    .all();
+async function obtenerInventarioCompleto() {
+  return db.all(
+    `SELECT i.*, p.nombre AS proveedor_nombre
+     FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
+     ORDER BY i.categoria, i.nombre`
+  );
 }
 
 // Envuelve cualquier contenido en una plantilla formal tipo membrete,
@@ -164,21 +162,20 @@ async function construirExcelReporte(insumos) {
 }
 
 async function enviarReporteConfiguracion(configId) {
-  const config = db
-    .prepare('SELECT * FROM configuracion_reportes WHERE id = ?')
-    .get(configId);
+  const config = await db.get('SELECT * FROM configuracion_reportes WHERE id = $1', [configId]);
   if (!config) throw new Error('Configuración de reporte no encontrada');
 
-  const destinatarios = db
-    .prepare('SELECT email FROM destinatarios_reporte WHERE config_id = ?')
-    .all(configId)
-    .map((r) => r.email);
+  const destinatariosFilas = await db.all(
+    'SELECT email FROM destinatarios_reporte WHERE config_id = $1',
+    [configId]
+  );
+  const destinatarios = destinatariosFilas.map((r) => r.email);
 
   if (destinatarios.length === 0) {
     throw new Error('La configuración no tiene destinatarios');
   }
 
-  const insumos = obtenerInventarioCompleto();
+  const insumos = await obtenerInventarioCompleto();
   const fechaTexto = new Date().toLocaleDateString('es-CR');
   const asunto = `Reporte de inventario - ${config.nombre} - ${fechaTexto}`;
   const html = construirHtmlReporte(insumos);
@@ -207,10 +204,11 @@ async function enviarReporteConfiguracion(configId) {
     error = err.message;
   }
 
-  db.prepare(
+  await db.run(
     `INSERT INTO reportes_enviados (config_id, destinatarios, asunto, contenido_html, exito, error)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(configId, destinatarios.join(','), asunto, html, exito ? 1 : 0, error);
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [configId, destinatarios.join(','), asunto, html, exito ? 1 : 0, error]
+  );
 
   if (!exito) throw new Error(error);
 
@@ -258,7 +256,7 @@ async function enviarInformeVentasAhora() {
     throw new Error('No hay ADMIN_EMAIL configurado en el .env');
   }
 
-  const insumos = obtenerInventarioCompleto();
+  const insumos = await obtenerInventarioCompleto();
   const fechaTexto = new Date().toLocaleDateString('es-CR');
   const asunto = `Informe de ventas de inventario - ${fechaTexto}`;
   const html = construirHtmlReporte(insumos);
@@ -287,10 +285,11 @@ async function enviarInformeVentasAhora() {
     error = err.message;
   }
 
-  db.prepare(
+  await db.run(
     `INSERT INTO reportes_enviados (config_id, destinatarios, asunto, contenido_html, exito, error)
-     VALUES (NULL, ?, ?, ?, ?, ?)`
-  ).run(destinatario, asunto, html, exito ? 1 : 0, error);
+     VALUES (NULL,$1,$2,$3,$4,$5)`,
+    [destinatario, asunto, html, exito ? 1 : 0, error]
+  );
 
   if (!exito) throw new Error(error);
 
@@ -428,10 +427,11 @@ async function enviarReporteRellenoMultiple(reportes) {
     }
   }
 
-  db.prepare(
+  await db.run(
     `INSERT INTO reportes_enviados (config_id, destinatarios, asunto, contenido_html, exito, error)
-     VALUES (NULL, ?, ?, ?, ?, ?)`
-  ).run(destinatario || '(sin configurar)', asunto, html, exito ? 1 : 0, error);
+     VALUES (NULL,$1,$2,$3,$4,$5)`,
+    [destinatario || '(sin configurar)', asunto, html, exito ? 1 : 0, error]
+  );
 
   return { exito, error, destinatario };
 }

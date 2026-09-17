@@ -95,7 +95,7 @@ async function enviarInformeVentas(fecha) {
   const destinatario = process.env.ADMIN_EMAIL;
   if (!destinatario) throw new Error('No hay ADMIN_EMAIL configurado en el .env');
 
-  const detalle = detalleVentasDeFecha(fecha);
+  const detalle = await detalleVentasDeFecha(fecha);
   const asunto = `Informe de ventas - ${fecha}`;
   const html = construirHtmlVentas(detalle);
   const excelBuffer = await construirExcelVentas(detalle);

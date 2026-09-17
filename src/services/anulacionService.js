@@ -1,4 +1,4 @@
-const { db, transaccion } = require('../db');
+const { transaccion } = require('../db');
 const { devolverInsumosPorPlato } = require('./inventarioService');
 
 // Verifica el PIN contra el que está configurado en el .env del servidor.
@@ -17,16 +17,8 @@ function verificarPin(pin) {
 /**
  * Anula por completo una factura ya cobrada, dejando el registro guardado
  * para auditoría (borrado lógico) en vez de borrarlo de la base de datos.
- *
- * @param {string} numeroFactura
- * @param {object} datos
- * @param {string} datos.pin              PIN del administrador que autoriza
- * @param {string} datos.solicitadoPor    Nombre de quien pide la anulación (mesero/cajero)
- * @param {string} datos.autorizadoPor    Nombre del administrador que autoriza
- * @param {string} datos.motivo           Motivo obligatorio de la anulación
- * @param {boolean} datos.yaSePreparo     true si la cocina ya preparó los platos
  */
-function anularFacturaCompleta(numeroFactura, datos) {
+async function anularFacturaCompleta(numeroFactura, datos) {
   const { pin, solicitadoPor, autorizadoPor, motivo, yaSePreparo } = datos;
 
   const motivoFinal = motivo && motivo.trim() ? motivo.trim() : 'Sin motivo especificado';
@@ -36,90 +28,69 @@ function anularFacturaCompleta(numeroFactura, datos) {
   // Se valida el PIN ANTES de abrir la transacción: si está mal, no se toca nada.
   verificarPin(pin);
 
-  return transaccion(() => {
-    const pago = db
-      .prepare('SELECT * FROM pagos WHERE numero_factura = ?')
-      .get(numeroFactura);
+  return transaccion(async (tx) => {
+    const pago = await tx.get('SELECT * FROM pagos WHERE numero_factura = $1', [numeroFactura]);
     if (!pago) throw new Error('Factura no encontrada');
     if (pago.estado === 'anulada') throw new Error('Esta factura ya está anulada');
 
-    const items = db
-      .prepare(
-        `SELECT ic.* FROM pagos_items pi
-         JOIN items_cuenta ic ON ic.id = pi.item_id
-         WHERE pi.pago_id = ?`
-      )
-      .all(pago.id);
+    const items = await tx.all(
+      `SELECT ic.* FROM pagos_items pi
+       JOIN items_cuenta ic ON ic.id = pi.item_id
+       WHERE pi.pago_id = $1`,
+      [pago.id]
+    );
 
     // 1) Registrar la anulación en el historial de auditoría primero,
     //    para poder enlazar las mermas a este registro.
-    const anulacionId = db
-      .prepare(
+    const anulacionId = (
+      await tx.run(
         `INSERT INTO historial_anulaciones
            (pago_id, numero_factura, monto_original, solicitado_por, autorizado_por, motivo, ya_se_preparo)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [pago.id, numeroFactura, pago.monto_total, solicitadoFinal, autorizadoFinal, motivoFinal, yaSePreparo ? 1 : 0]
       )
-      .run(
-        pago.id,
-        numeroFactura,
-        pago.monto_total,
-        solicitadoFinal,
-        autorizadoFinal,
-        motivoFinal,
-        yaSePreparo ? 1 : 0
-      ).lastInsertRowid;
+    ).lastInsertRowid;
 
     // 2) Manejo de inventario según si la cocina ya había preparado los platos
-    const obtenerReceta = db.prepare('SELECT * FROM receta_insumo WHERE plato_id = ?');
-    const registrarMerma = db.prepare(
-      'INSERT INTO mermas (insumo_id, cantidad, motivo, anulacion_id) VALUES (?, ?, ?, ?)'
-    );
-
     for (const item of items) {
       if (yaSePreparo) {
         // Ya se cocinó: el insumo ya estaba descontado del stock cuando se
         // tomó el pedido, así que no se toca el stock — se registra como pérdida.
-        const receta = obtenerReceta.all(item.plato_id);
+        const receta = await tx.all('SELECT * FROM receta_insumo WHERE plato_id = $1', [item.plato_id]);
         for (const linea of receta) {
-          registrarMerma.run(
-            linea.insumo_id,
-            linea.cantidad_consumida * item.cantidad,
-            `Anulación factura ${numeroFactura}`,
-            anulacionId
+          await tx.run(
+            'INSERT INTO mermas (insumo_id, cantidad, motivo, anulacion_id) VALUES ($1,$2,$3,$4)',
+            [linea.insumo_id, linea.cantidad_consumida * item.cantidad, `Anulación factura ${numeroFactura}`, anulacionId]
           );
         }
       } else {
         // No se preparó: el insumo nunca se usó de verdad, regresa al stock
         // y se resta del contador de vendidas.
-        devolverInsumosPorPlato(item.plato_id, item.cantidad);
+        await devolverInsumosPorPlato(item.plato_id, item.cantidad, tx);
       }
     }
 
     // 3) Los items quedan marcados como anulados (no vuelven a "pendiente":
     //    esto no es una corrección de cobro, es que la venta nunca se concreta).
-    const marcarAnulado = db.prepare(
-      "UPDATE items_cuenta SET estado = 'anulado' WHERE id = ?"
-    );
-    for (const item of items) marcarAnulado.run(item.id);
+    for (const item of items) {
+      await tx.run("UPDATE items_cuenta SET estado = 'anulado' WHERE id = $1", [item.id]);
+    }
 
     // 4) La factura queda con estado 'anulada' y montos en 0, para que
     //    reportes de ventas, caja y propinas del día la ignoren automáticamente.
-    db.prepare("UPDATE pagos SET estado = 'anulada', monto_total = 0 WHERE id = ?").run(
-      pago.id
-    );
-    db.prepare('UPDATE pagos_metodos SET monto = 0 WHERE pago_id = ?').run(pago.id);
+    await tx.run("UPDATE pagos SET estado = 'anulada', monto_total = 0 WHERE id = $1", [pago.id]);
+    await tx.run('UPDATE pagos_metodos SET monto = 0 WHERE pago_id = $1', [pago.id]);
 
     return { anulacionId, itemsAfectados: items.length };
   });
 }
 
 /**
- * Libera una mesa por la fuerza cuando queda "atascada" por un error del sistema
- * (ej. quedó marcada como ocupada sin ninguna cuenta real activa). Requiere PIN.
- * No borra ni cierra ninguna cuenta con items reales: solo desliga la mesa de
- * cualquier grupo y la deja libre, dejando todo registrado en auditoría.
+ * Libera una mesa por la fuerza cuando queda "atascada" por un error del sistema.
+ * Requiere PIN. No borra ni cierra ninguna cuenta con items reales: solo desliga
+ * la mesa de cualquier grupo y la deja libre, dejando todo registrado en auditoría.
  */
-function liberarMesaForzado(puntoId, datos) {
+async function liberarMesaForzado(puntoId, datos) {
   const { pin, autorizadoPor, motivo } = datos;
 
   if (!motivo || !motivo.trim()) {
@@ -131,36 +102,29 @@ function liberarMesaForzado(puntoId, datos) {
 
   verificarPin(pin);
 
-  return transaccion(() => {
-    const punto = db.prepare('SELECT * FROM puntos_servicio WHERE id = ?').get(puntoId);
+  return transaccion(async (tx) => {
+    const punto = await tx.get('SELECT * FROM puntos_servicio WHERE id = $1', [puntoId]);
     if (!punto) throw new Error('Mesa o puesto no encontrado');
 
     // Busca si hay una cuenta abierta realmente ligada a esta mesa
-    const cuenta = db
-      .prepare(
-        `SELECT c.* FROM cuentas c
-         JOIN grupo_puntos gp ON gp.grupo_id = c.grupo_id
-         WHERE gp.punto_id = ? AND c.estado = 'abierta'`
-      )
-      .get(puntoId);
+    const cuenta = await tx.get(
+      `SELECT c.* FROM cuentas c
+       JOIN grupo_puntos gp ON gp.grupo_id = c.grupo_id
+       WHERE gp.punto_id = $1 AND c.estado = 'abierta'`,
+      [puntoId]
+    );
 
     // Desliga la mesa de cualquier grupo (no borra la cuenta ni sus items,
     // solo deja de estar físicamente asignada a esta mesa)
-    db.prepare('DELETE FROM grupo_puntos WHERE punto_id = ?').run(puntoId);
+    await tx.run('DELETE FROM grupo_puntos WHERE punto_id = $1', [puntoId]);
 
-    db.prepare("UPDATE puntos_servicio SET estado = 'libre' WHERE id = ?").run(puntoId);
+    await tx.run("UPDATE puntos_servicio SET estado = 'libre' WHERE id = $1", [puntoId]);
 
-    db.prepare(
+    await tx.run(
       `INSERT INTO historial_liberaciones_mesa
          (punto_id, etiqueta, estado_anterior, cuenta_afectada_id, autorizado_por, motivo)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(
-      puntoId,
-      punto.etiqueta,
-      punto.estado,
-      cuenta ? cuenta.id : null,
-      autorizadoPor,
-      motivo.trim()
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [puntoId, punto.etiqueta, punto.estado, cuenta ? cuenta.id : null, autorizadoPor, motivo.trim()]
     );
 
     return { cuentaAfectadaId: cuenta ? cuenta.id : null };

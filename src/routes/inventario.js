@@ -4,28 +4,54 @@ const inventarioService = require('../services/inventarioService');
 const { enviarNotificacionRelleno, enviarInformeVentasAhora, enviarReporteRellenoMultiple } = require('../services/reporteInsumosService');
 const router = express.Router();
 
-router.get('/insumos', (req, res) => {
-  const insumos = db
-    .prepare(
-      `SELECT i.*, p.nombre AS proveedor_nombre
-       FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
-       ORDER BY i.categoria, i.nombre`
-    )
-    .all();
+router.get('/insumos', async (req, res) => {
+  const insumos = await db.all(
+    `SELECT i.*, p.nombre AS proveedor_nombre
+     FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
+     ORDER BY i.categoria, i.nombre`
+  );
   res.json(insumos);
 });
 
-router.get('/proveedores', (req, res) => {
-  res.json(db.prepare('SELECT * FROM proveedores').all());
+router.get('/proveedores', async (req, res) => {
+  res.json(await db.all('SELECT * FROM proveedores'));
 });
 
-router.post('/proveedores', (req, res) => {
+router.post('/proveedores', async (req, res) => {
   const { nombre, contacto, telefono } = req.body;
   if (!nombre) return res.status(400).json({ error: 'nombre es obligatorio' });
-  const id = db
-    .prepare('INSERT INTO proveedores (nombre, contacto, telefono) VALUES (?, ?, ?)')
-    .run(nombre, contacto || null, telefono || null).lastInsertRowid;
+  const id = (
+    await db.run('INSERT INTO proveedores (nombre, contacto, telefono) VALUES ($1,$2,$3) RETURNING id', [
+      nombre,
+      contacto || null,
+      telefono || null,
+    ])
+  ).lastInsertRowid;
   res.status(201).json({ id });
+});
+
+// Consumo interno (el dueño se toma algo): descuenta stock real, NO cuenta como venta
+router.post('/insumos/:id/consumo-interno', async (req, res) => {
+  const { cantidad, motivo } = req.body;
+  if (typeof cantidad !== 'number' || cantidad <= 0) {
+    return res.status(400).json({ error: 'cantidad debe ser un número mayor a 0' });
+  }
+  try {
+    const resultado = await inventarioService.registrarConsumoInterno(
+      Number(req.params.id),
+      cantidad,
+      motivo
+    );
+    res.json(resultado);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Busca en el historial de consumo interno
+router.get('/consumos-internos', async (req, res) => {
+  const { desde, hasta, texto } = req.query;
+  res.json(await inventarioService.buscarConsumosInternos({ desde, hasta, texto }));
 });
 
 // Rellena stock: suma la cantidad indicada, fija un nuevo stock inicial de
@@ -37,10 +63,10 @@ router.post('/insumos/:id/rellenar', async (req, res) => {
     return res.status(400).json({ error: 'cantidad debe ser un número mayor a 0' });
   }
   try {
-    const reporte = inventarioService.rellenarStock(Number(req.params.id), cantidad);
+    const reporte = await inventarioService.rellenarStock(Number(req.params.id), cantidad);
 
     const resultadoCorreo = await enviarNotificacionRelleno(reporte);
-    inventarioService.marcarCorreoRelleno(
+    await inventarioService.marcarCorreoRelleno(
       reporte.rellenoId,
       resultadoCorreo.exito,
       resultadoCorreo.error
@@ -60,14 +86,14 @@ router.post('/insumos/rellenar-multiple', async (req, res) => {
     return res.status(400).json({ error: 'rellenos (arreglo) es obligatorio' });
   }
   try {
-    const reportes = inventarioService.rellenarMultiple(rellenos);
+    const reportes = await inventarioService.rellenarMultiple(rellenos);
     if (reportes.length === 0) {
       return res.status(400).json({ error: 'Ingresa al menos una cantidad mayor a 0' });
     }
 
     const resultadoCorreo = await enviarReporteRellenoMultiple(reportes);
     for (const reporte of reportes) {
-      inventarioService.marcarCorreoRelleno(
+      await inventarioService.marcarCorreoRelleno(
         reporte.rellenoId,
         resultadoCorreo.exito,
         resultadoCorreo.error
@@ -84,7 +110,7 @@ router.post('/insumos/rellenar-multiple', async (req, res) => {
 // en varias veces separadas — junta cada producto en un solo renglón.
 router.post('/insumos/enviar-informe-reabastecimiento', async (req, res) => {
   try {
-    const reportes = inventarioService.obtenerRellenosDeHoy();
+    const reportes = await inventarioService.obtenerRellenosDeHoy();
     if (reportes.length === 0) {
       return res.status(400).json({ error: 'Todavía no has rellenado nada hoy' });
     }
@@ -106,14 +132,14 @@ router.post('/insumos/enviar-informe-ventas', async (req, res) => {
 });
 
 // Busca en el historial de reabastecimientos por fecha o nombre de producto
-router.get('/rellenos', (req, res) => {
+router.get('/rellenos', async (req, res) => {
   const { desde, hasta, texto } = req.query;
-  res.json(inventarioService.buscarRellenos({ desde, hasta, texto }));
+  res.json(await inventarioService.buscarRellenos({ desde, hasta, texto }));
 });
 
 // Lista los informes de inventario que se han enviado (automáticos o "enviar ahora"),
 // con su contenido completo guardado, para poder verlos de nuevo después.
-router.get('/reportes-inventario-enviados', (req, res) => {
+router.get('/reportes-inventario-enviados', async (req, res) => {
   const { desde, hasta, texto } = req.query;
   let sql = `
     SELECT re.*, cr.nombre AS config_nombre
@@ -123,23 +149,23 @@ router.get('/reportes-inventario-enviados', (req, res) => {
   `;
   const params = [];
   if (desde) {
-    sql += ' AND re.fecha >= ?';
     params.push(desde);
+    sql += ` AND re.fecha >= $${params.length}`;
   }
   if (hasta) {
-    sql += ' AND re.fecha <= ?';
     params.push(hasta);
+    sql += ` AND re.fecha <= $${params.length}`;
   }
   if (texto) {
-    sql += ' AND (re.asunto LIKE ? OR re.contenido_html LIKE ?)';
-    params.push(`%${texto}%`, `%${texto}%`);
+    params.push(`%${texto}%`);
+    sql += ` AND (re.asunto LIKE $${params.length} OR re.contenido_html LIKE $${params.length})`;
   }
   sql += ' ORDER BY re.fecha DESC LIMIT 100';
-  res.json(db.prepare(sql).all(...params));
+  res.json(await db.all(sql, params));
 });
 
 // Crea un nuevo producto para trackear en inventario (ej. una marca de cerveza)
-router.post('/insumos', (req, res) => {
+router.post('/insumos', async (req, res) => {
   const { nombre, unidad_medida, categoria, proveedor_id, stock_actual } = req.body;
   if (!nombre || !unidad_medida || !categoria) {
     return res
@@ -148,44 +174,47 @@ router.post('/insumos', (req, res) => {
   }
 
   const inicial = stock_actual || 0;
-  const id = db
-    .prepare(
+  const id = (
+    await db.run(
       `INSERT INTO insumos (nombre, unidad_medida, categoria, proveedor_id, stock_actual, stock_inicial)
-       VALUES (?, ?, ?, ?, ?, ?)`
+       VALUES ($1,$2,$3,$4,$5,$5) RETURNING id`,
+      [nombre, unidad_medida, categoria, proveedor_id || null, inicial]
     )
-    .run(nombre, unidad_medida, categoria, proveedor_id || null, inicial, inicial).lastInsertRowid;
+  ).lastInsertRowid;
 
   res.status(201).json({ id });
 });
 
 // Edita nombre/categoría/unidad y corrige el stock inicial si hubo un error al crearlo
-router.put('/insumos/:id', (req, res) => {
+router.put('/insumos/:id', async (req, res) => {
   const { nombre, categoria, unidad_medida, stock_actual, proveedor_id } = req.body;
-  const insumo = db.prepare('SELECT * FROM insumos WHERE id = ?').get(req.params.id);
+  const insumo = await db.get('SELECT * FROM insumos WHERE id = $1', [req.params.id]);
   if (!insumo) return res.status(404).json({ error: 'Producto no encontrado' });
 
-  const nuevoStock = stock_actual === undefined || stock_actual === null ? insumo.stock_actual : Number(stock_actual);
+  const nuevoStock =
+    stock_actual === undefined || stock_actual === null ? insumo.stock_actual : Number(stock_actual);
 
-  db.prepare(
+  await db.run(
     `UPDATE insumos
-     SET nombre = ?, categoria = ?, unidad_medida = ?, stock_actual = ?, stock_inicial = ?, unidades_vendidas = 0, proveedor_id = ?
-     WHERE id = ?`
-  ).run(
-    nombre || insumo.nombre,
-    categoria || insumo.categoria,
-    unidad_medida || insumo.unidad_medida,
-    nuevoStock,
-    nuevoStock,
-    proveedor_id === undefined ? insumo.proveedor_id : (proveedor_id || null),
-    req.params.id
+     SET nombre = $1, categoria = $2, unidad_medida = $3, stock_actual = $4, stock_inicial = $4,
+         unidades_vendidas = 0, proveedor_id = $5
+     WHERE id = $6`,
+    [
+      nombre || insumo.nombre,
+      categoria || insumo.categoria,
+      unidad_medida || insumo.unidad_medida,
+      nuevoStock,
+      proveedor_id === undefined ? insumo.proveedor_id : proveedor_id || null,
+      req.params.id,
+    ]
   );
 
   res.json({ ok: true });
 });
 
 // Elimina un producto de inventario (si ya no lo vas a manejar)
-router.delete('/insumos/:id', (req, res) => {
-  db.prepare('DELETE FROM insumos WHERE id = ?').run(req.params.id);
+router.delete('/insumos/:id', async (req, res) => {
+  await db.run('DELETE FROM insumos WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });
 

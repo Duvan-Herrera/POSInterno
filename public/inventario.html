@@ -78,6 +78,7 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="boton secundario" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
         <button class="boton secundario" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
+        <button class="boton secundario" onclick="abrirConsumoInterno()">Consumo Interno / Dueño</button>
         <button class="boton" onclick="confirmarRellenarTodos()">Rellenar Stock</button>
       </div>
     </div>
@@ -113,6 +114,23 @@
       <div style="display:flex; gap:8px;">
         <button class="boton" onclick="guardarEdicion()">Guardar</button>
         <button class="boton secundario" onclick="document.getElementById('modal-editar').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-consumo" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <h3 style="margin-top:0;">Consumo Interno / Dueño</h3>
+      <p style="font-size:13px; color:#7a6650;">Descuenta el producto del inventario real, pero <strong>no</strong> cuenta como venta ni suma al contador de "Vendidas".</p>
+      <label style="font-size:13px;">Producto</label>
+      <select id="consumo-producto" style="width:100%; margin-bottom:10px;"></select>
+      <label style="font-size:13px;">Cantidad</label>
+      <input type="number" id="consumo-cantidad" min="1" style="width:100%; margin-bottom:10px;">
+      <label style="font-size:13px;">Motivo</label>
+      <input type="text" id="consumo-motivo" placeholder="ej. Consumo del dueño" style="width:100%; margin-bottom:14px;">
+      <div style="display:flex; gap:8px;">
+        <button class="boton" onclick="confirmarConsumoInterno()">Registrar</button>
+        <button class="boton secundario" onclick="document.getElementById('modal-consumo').style.display='none'">Cancelar</button>
       </div>
     </div>
   </div>
@@ -181,6 +199,41 @@
 
     function formatoNumero(valor) {
       return Number(valor % 1 === 0 ? valor : valor.toFixed(2));
+    }
+
+    // --- Consumo Interno / Dueño: descuenta stock real, sin contar como venta ---
+    function abrirConsumoInterno() {
+      const select = document.getElementById('consumo-producto');
+      select.innerHTML = insumos
+        .map((i) => `<option value="${i.id}">${i.nombre} (quedan ${formatoNumero(i.stock_actual)} ${i.unidad_medida})</option>`)
+        .join('');
+      document.getElementById('consumo-cantidad').value = '';
+      document.getElementById('consumo-motivo').value = '';
+      document.getElementById('modal-consumo').style.display = 'flex';
+    }
+
+    async function confirmarConsumoInterno() {
+      const insumoId = Number(document.getElementById('consumo-producto').value);
+      const cantidad = Number(document.getElementById('consumo-cantidad').value);
+      const motivo = document.getElementById('consumo-motivo').value.trim();
+
+      if (!cantidad || cantidad <= 0) {
+        avisar('Ingresa la cantidad que se consumió.');
+        return;
+      }
+
+      const confirmado = await confirmarAccion(
+        `¿Registrar consumo interno de ${cantidad}? Se descuenta del inventario pero NO cuenta como venta.`,
+        'Sí, registrar'
+      );
+      if (!confirmado) return;
+
+      const resultado = await apiPost(`/insumos/${insumoId}/consumo-interno`, { cantidad, motivo });
+      document.getElementById('modal-consumo').style.display = 'none';
+      await avisar(
+        `${resultado.nombre}\n\nAntes: ${formatoNumero(resultado.stockAnterior)}\nSe consumió: ${formatoNumero(resultado.cantidad)}\nQueda: ${formatoNumero(resultado.stockNuevo)}\n\nEsto no se contó como venta.`
+      );
+      cargar();
     }
 
     async function agregarProveedor() {

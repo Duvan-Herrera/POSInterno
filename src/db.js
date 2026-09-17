@@ -1,36 +1,131 @@
 const path = require('path');
 const fs = require('fs');
-const { DatabaseSync } = require('node:sqlite');
+const { Pool, types } = require('pg');
 
-const DB_PATH = path.join(__dirname, '..', 'data.sqlite');
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL');
-db.exec('PRAGMA foreign_keys = ON');
+// Por defecto, pg devuelve BIGINT (como el de COUNT(*)) como texto para no perder
+// precisión en números gigantes. Para este sistema nunca vamos a tener conteos tan
+// grandes, así que lo forzamos a número normal para no tener bugs de "0" (texto) vs 0.
+types.setTypeParser(20, (valor) => parseInt(valor, 10));
 
-function transaccion(fn) {
-  db.exec('BEGIN');
+// DATABASE_URL viene de Supabase (Project Settings > Database > Connection string).
+// Para pruebas locales sin Supabase, cae de vuelta a un Postgres local.
+const connectionString =
+  process.env.DATABASE_URL ||
+  'postgresql://postgres:postgres@localhost:5432/rancho_test';
+
+const pool = new Pool({
+  connectionString,
+  ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false },
+});
+
+// Adaptador con la misma forma en toda la app: get() una fila, all() varias,
+// run() para INSERT/UPDATE/DELETE (usa RETURNING id cuando hace falta el id nuevo).
+const db = {
+  async get(sql, params = []) {
+    const res = await pool.query(sql, params);
+    return res.rows[0];
+  },
+  async all(sql, params = []) {
+    const res = await pool.query(sql, params);
+    return res.rows;
+  },
+  async run(sql, params = []) {
+    const res = await pool.query(sql, params);
+    return { lastInsertRowid: res.rows[0]?.id, rowCount: res.rowCount };
+  },
+};
+
+// Todo lo que pase dentro de fn corre en una sola conexión con BEGIN/COMMIT/ROLLBACK.
+// fn recibe su propio "db" (conectado a esa transacción) — usarlo en vez del de arriba
+// mientras se esté dentro de una transaccion().
+async function transaccion(fn) {
+  const client = await pool.connect();
+  const txDb = {
+    async get(sql, params = []) {
+      const res = await client.query(sql, params);
+      return res.rows[0];
+    },
+    async all(sql, params = []) {
+      const res = await client.query(sql, params);
+      return res.rows;
+    },
+    async run(sql, params = []) {
+      const res = await client.query(sql, params);
+      return { lastInsertRowid: res.rows[0]?.id, rowCount: res.rowCount };
+    },
+  };
+
   try {
-    const resultado = fn();
-    db.exec('COMMIT');
+    await client.query('BEGIN');
+    const resultado = await fn(txDb);
+    await client.query('COMMIT');
     return resultado;
   } catch (err) {
-    db.exec('ROLLBACK');
+    await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
   }
 }
 
-function ejecutarMigraciones() {
+async function ejecutarMigraciones() {
   const migracion = fs.readFileSync(
     path.join(__dirname, 'migrations', '001_init.sql'),
     'utf8'
   );
-  db.exec(migracion);
+  await pool.query(migracion);
 }
 
-// El menú completo de Rancho del Marisco, organizado tal como viene en la carta física.
-// "único" significa que el plato solo tiene un precio (no boca/plato ni pequeña/grande).
-const MENU = {
-  Bocas: [
+async function sembrarDatosDemo() {
+  const yaHayDatos = (await db.get('SELECT COUNT(*) AS n FROM zonas')).n > 0;
+  if (yaHayDatos) return;
+
+  const zonaA = (await db.run("INSERT INTO zonas (nombre) VALUES ('Zona A - Salón') RETURNING id"))
+    .lastInsertRowid;
+  const zonaB = (await db.run("INSERT INTO zonas (nombre) VALUES ('Zona B - Barra') RETURNING id"))
+    .lastInsertRowid;
+
+  for (let i = 1; i <= 8; i++) {
+    await db.run(
+      'INSERT INTO puntos_servicio (zona_id, tipo, etiqueta, capacidad) VALUES ($1,$2,$3,$4)',
+      [zonaA, 'mesa', `Mesa ${i}`, 4]
+    );
+  }
+  for (let i = 1; i <= 6; i++) {
+    await db.run(
+      'INSERT INTO puntos_servicio (zona_id, tipo, etiqueta, capacidad) VALUES ($1,$2,$3,$4)',
+      [zonaB, 'barra', `B${i}`, 1]
+    );
+  }
+
+  const insertarCategoria = async (nombre, orden) =>
+    (await db.run('INSERT INTO categorias (nombre, orden) VALUES ($1,$2) RETURNING id', [nombre, orden]))
+      .lastInsertRowid;
+
+  const catBocas = await insertarCategoria('Bocas', 1);
+  const catCasados = await insertarCategoria('Casados', 2);
+  const catMariscos = await insertarCategoria('Mariscos', 3);
+  const catArroces = await insertarCategoria('Arroces', 4);
+  const catPastas = await insertarCategoria('Pastas', 5);
+  const catPollo = await insertarCategoria('Pollo', 6);
+  const catCamarones = await insertarCategoria('Camarones', 7);
+  const catCarnes = await insertarCategoria('Carnes', 8);
+  const catSopas = await insertarCategoria('Sopas', 9);
+  const catTacos = await insertarCategoria('Tacos', 10);
+  const catCeviche = await insertarCategoria('Ceviche', 11);
+  const catBatidos = await insertarCategoria('Batidos', 12);
+  const catBebidas = await insertarCategoria('Bebidas', 13);
+  const catExtras = await insertarCategoria('Extras', 14);
+
+  const plato = async (categoriaId, nombre) =>
+    (await db.run('INSERT INTO platos (categoria_id, nombre) VALUES ($1,$2) RETURNING id', [categoriaId, nombre]))
+      .lastInsertRowid;
+  const precioUnico = async (platoId, precio) =>
+    db.run("INSERT INTO precios_plato (plato_id, tamano, precio) VALUES ($1,'único',$2)", [platoId, precio]);
+  const precioTamano = async (platoId, tamano, precio) =>
+    db.run('INSERT INTO precios_plato (plato_id, tamano, precio) VALUES ($1,$2,$3)', [platoId, tamano, precio]);
+
+  const bocas = [
     ['Chicharrón', 3500], ['Chifrijo', 3500], ['Chifrijo grande', 4500],
     ['Chifrijo con pollo', 3500], ['Costilla', 3500], ['Lengua', 4000],
     ['Giba', 4000], ['Carne mexicana', 3500], ['Carne en salsa', 3500],
@@ -41,60 +136,68 @@ const MENU = {
     ['Taco de alambre', 3500], ['Filet de pescado', 3500], ['Camarón empanizado', 3500],
     ['Morcilla', 3000], ['Deditos de queso', 2500], ['Papanachos', 3800],
     ['Atún', 3800], ['Chuleta de pescado', 3800],
-  ],
-  Casados: [
+  ];
+  for (const [nombre, precio] of bocas) await precioUnico(await plato(catBocas, nombre), precio);
+
+  const casados = [
     ['Fajitas empanizadas', 3500], ['Fajitas a la plancha', 3500], ['Bistec', 3500],
     ['Chuleta', 3500], ['Pescado', 3500], ['Hígado', 3500], ['Carne en salsa', 3500],
     ['Costilla', 3500], ['Chicharrón', 3500], ['Camarón', 4500], ['Lengua', 4500],
     ['Giba', 4500],
-  ],
-  Mariscos: [
+  ];
+  for (const [nombre, precio] of casados) await precioUnico(await plato(catCasados, nombre), precio);
+
+  const mariscos = [
     ['Pescado entero con espinas (desde)', 8000],
     ['Pescado entero sin espinas (desde)', 7000],
     ['Relleno con mariscos o camarón', 12000],
     ['Filet pescado empanizado', 4000], ['Plato de pescado al ajillo', 5000],
     ['Mariscada al ajillo', 5500], ['Pulpo al ajillo', 5500],
     ['Colitas de langosta', 14000],
-  ],
-  Pastas: [
+  ];
+  for (const [nombre, precio] of mariscos) await precioUnico(await plato(catMariscos, nombre), precio);
+
+  const pastas = [
     ['Salsa blanca con pollo', 5000], ['Salsa roja con pollo', 5000],
     ['Salsa blanca con camarón', 5500], ['Salsa roja con camarón', 5500],
     ['Salsa blanca con mariscos', 6000], ['Salsa roja con mariscos', 6000],
     ['Al ajillo mariscos', 6000], ['Al ajillo en pollo', 6000],
     ['Al ajillo en camarón', 6000],
-  ],
-  Pollo: [
+  ];
+  for (const [nombre, precio] of pastas) await precioUnico(await plato(catPastas, nombre), precio);
+
+  const pollo = [
     ['Fajitas empanizadas', 4000], ['Fajitas a la plancha', 4500],
     ['Pollo en salsa blanca', 5000], ['Pollo salteado con vegetales', 5000],
-  ],
-  Camarones: [
+  ];
+  for (const [nombre, precio] of pollo) await precioUnico(await plato(catPollo, nombre), precio);
+
+  const camarones = [
     ['Empanizados', 4500], ['Al ajillo', 5000], ['A la diabla', 5000],
     ['Canasta de camarón', 5000], ['Salteado con vegetales', 5000],
     ['Torta de huevo con camarón', 3500],
-  ],
-  Carnes: [
+  ];
+  for (const [nombre, precio] of camarones) await precioUnico(await plato(catCamarones, nombre), precio);
+
+  const carnes = [
     ['Plato de lengua', 5000], ['Plato de giba', 5000],
     ['Plato taco de alambre', 4500], ['Canasta de chicharrón', 5000],
     ['Canasta de costilla', 5000],
-  ],
-  Tacos: [
+  ];
+  for (const [nombre, precio] of carnes) await precioUnico(await plato(catCarnes, nombre), precio);
+
+  const tacos = [
     ['Maíz o harina', 3500], ['Camarón', 4000], ['Chicharrón', 4000],
-  ],
-  // Precios estimados — ajústalos a los reales del bar, no venían en la carta
-  // que me pasaste. Cada una está conectada 1 a 1 con su producto de inventario.
-  Bebidas: [
-    ['Cerveza Imperial', 1500], ['Cerveza Pilsen', 1500], ['Cerveza Bavaria', 1300],
-    ['Coca-Cola', 1000], ['Fanta', 1000],
-  ],
-  Extras: [
+  ];
+  for (const [nombre, precio] of tacos) await precioUnico(await plato(catTacos, nombre), precio);
+
+  const extras = [
     ['Pico de gallo', 500], ['Vegetales', 500], ['Aguacate', 500],
     ['Arroz', 500], ['Puré', 500], ['Empaque para llevar', 200],
-  ],
-};
+  ];
+  for (const [nombre, precio] of extras) await precioUnico(await plato(catExtras, nombre), precio);
 
-// Platos con más de un tamaño: [nombre, [[tamano, precio], ...]]
-const MENU_CON_TAMANOS = {
-  Arroces: [
+  const arroces = [
     ['Pollo', [['boca', 3500], ['plato', 4500]]],
     ['Camarones', [['boca', 4000], ['plato', 5000]]],
     ['Camarones con arroz', [['único', 5500]]],
@@ -105,16 +208,26 @@ const MENU_CON_TAMANOS = {
     ['Camarones y pollo (mixto)', [['único', 5000]]],
     ['De la casa', [['único', 7000]]],
     ['Con pulpo', [['único', 5000]]],
-  ],
-  Sopas: [
+  ];
+  for (const [nombre, tamanos] of arroces) {
+    const id = await plato(catArroces, nombre);
+    for (const [tamano, precio] of tamanos) await precioTamano(id, tamano, precio);
+  }
+
+  const sopas = [
     ['Sopa de mariscos en leche', [['pequeña', 4000], ['grande', 6000]]],
     ['Sopa de mariscos en agua', [['pequeña', 3500], ['grande', 5500]]],
     ['Vuelve a la vida', [['único', 5000]]],
     ['Consomé', [['único', 3500]]],
     ['Consomé con pollo y verduras', [['único', 4500]]],
     ['Costilla con elote', [['único', 3500]]],
-  ],
-  Ceviche: [
+  ];
+  for (const [nombre, tamanos] of sopas) {
+    const id = await plato(catSopas, nombre);
+    for (const [tamano, precio] of tamanos) await precioTamano(id, tamano, precio);
+  }
+
+  const ceviche = [
     ['Pescado', [['boca', 3500], ['fuente', 4500]]],
     ['Costeño', [['boca', 4000], ['fuente', 5000]]],
     ['Camarón', [['boca', 4000], ['fuente', 5000]]],
@@ -122,109 +235,74 @@ const MENU_CON_TAMANOS = {
     ['Chucheca', [['boca', 4000], ['fuente', 5000]]],
     ['Mixto', [['boca', 4000], ['fuente', 5000]]],
     ['Coctel de camarón', [['único', 5000]]],
-  ],
-  Batidos: [
+  ];
+  for (const [nombre, tamanos] of ceviche) {
+    const id = await plato(catCeviche, nombre);
+    for (const [tamano, precio] of tamanos) await precioTamano(id, tamano, precio);
+  }
+
+  const sabores = [
     'Fresa', 'Guanábana', 'Piña', 'Piña con hierbabuena', 'Pitahaya', 'Papaya',
     'Cas', 'Tamarindo', 'Mora', 'Limonada', 'Limonada con hierbabuena',
     'Maracuyá', 'Sandía',
-  ].map((nombre) => [nombre, [['agua', 1200], ['leche', 1500]]]),
-};
-
-function sembrarDatosDemo() {
-  const yaHayDatos = db.prepare('SELECT COUNT(*) AS n FROM zonas').get().n > 0;
-  if (yaHayDatos) return;
-
-  const insertarZona = db.prepare('INSERT INTO zonas (nombre) VALUES (?)');
-  const zonaA = insertarZona.run('Zona A - Salón').lastInsertRowid;
-  const zonaB = insertarZona.run('Zona B - Barra').lastInsertRowid;
-
-  const insertarPunto = db.prepare(
-    'INSERT INTO puntos_servicio (zona_id, tipo, etiqueta, capacidad) VALUES (?, ?, ?, ?)'
-  );
-  for (let i = 1; i <= 8; i++) insertarPunto.run(zonaA, 'mesa', `Mesa ${i}`, 4);
-  for (let i = 1; i <= 6; i++) insertarPunto.run(zonaB, 'barra', `B${i}`, 1);
-
-  const insertarCategoria = db.prepare(
-    'INSERT INTO categorias (nombre, orden) VALUES (?, ?)'
-  );
-  const insertarPlato = db.prepare(
-    'INSERT INTO platos (categoria_id, nombre) VALUES (?, ?)'
-  );
-  const insertarPrecio = db.prepare(
-    'INSERT INTO precios_plato (plato_id, tamano, precio) VALUES (?, ?, ?)'
-  );
-
-  let orden = 1;
-  const categoriasOrdenadas = [
-    'Bocas', 'Casados', 'Mariscos', 'Arroces', 'Pastas', 'Pollo',
-    'Camarones', 'Carnes', 'Sopas', 'Tacos', 'Ceviche', 'Batidos', 'Bebidas', 'Extras',
   ];
-
-  for (const nombreCategoria of categoriasOrdenadas) {
-    const categoriaId = insertarCategoria.run(nombreCategoria, orden++).lastInsertRowid;
-
-    if (MENU[nombreCategoria]) {
-      for (const [nombrePlato, precio] of MENU[nombreCategoria]) {
-        const platoId = insertarPlato.run(categoriaId, nombrePlato).lastInsertRowid;
-        insertarPrecio.run(platoId, 'único', precio);
-      }
-    }
-
-    if (MENU_CON_TAMANOS[nombreCategoria]) {
-      for (const [nombrePlato, tamanos] of MENU_CON_TAMANOS[nombreCategoria]) {
-        const platoId = insertarPlato.run(categoriaId, nombrePlato).lastInsertRowid;
-        for (const [tamano, precio] of tamanos) {
-          insertarPrecio.run(platoId, tamano, precio);
-        }
-      }
-    }
+  for (const nombre of sabores) {
+    const id = await plato(catBatidos, nombre);
+    await precioTamano(id, 'agua', 1200);
+    await precioTamano(id, 'leche', 1500);
   }
 
-  // Insumos de ejemplo: cervezas, licores y gaseosas — lo que de verdad
-  // se controla por unidad/botella. La comida solo se sigue por ventas
-  // (Reportes > Más vendidos), no por inventario de ingredientes.
-  const insertarProveedor = db.prepare(
-    'INSERT INTO proveedores (nombre, contacto, telefono) VALUES (?, ?, ?)'
-  );
-  const provDistribuidora = insertarProveedor.run(
-    'Distribuidora La Central',
-    'Marco Ureña',
-    '8888-1234'
+  // Bebidas conectadas 1 a 1 con su producto de inventario (precios estimados)
+  const bebidas = [
+    ['Cerveza Imperial', 1500], ['Cerveza Pilsen', 1500], ['Cerveza Bavaria', 1300],
+    ['Coca-Cola', 1000], ['Fanta', 1000],
+  ];
+  const idBebidaPorNombre = {};
+  for (const [nombre, precio] of bebidas) {
+    const id = await plato(catBebidas, nombre);
+    idBebidaPorNombre[nombre] = id;
+    await precioUnico(id, precio);
+  }
+
+  const provDistribuidora = (
+    await db.run(
+      "INSERT INTO proveedores (nombre, contacto, telefono) VALUES ('Distribuidora La Central','Marco Ureña','8888-1234') RETURNING id"
+    )
   ).lastInsertRowid;
 
-  const insertarInsumo = db.prepare(
-    `INSERT INTO insumos (nombre, unidad_medida, categoria, proveedor_id, stock_actual, stock_inicial)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  );
-  insertarInsumo.run('Cerveza Imperial', 'unidad', 'cervezas', provDistribuidora, 48, 48);
-  insertarInsumo.run('Cerveza Pilsen', 'unidad', 'cervezas', provDistribuidora, 36, 36);
-  insertarInsumo.run('Cerveza Bavaria', 'unidad', 'cervezas', provDistribuidora, 24, 24);
-  insertarInsumo.run('Ron añejo', 'botella', 'licores', provDistribuidora, 5, 5);
-  insertarInsumo.run('Guaro', 'botella', 'licores', provDistribuidora, 6, 6);
-  insertarInsumo.run('Coca-Cola', 'unidad', 'gaseosas', provDistribuidora, 30, 30);
-  insertarInsumo.run('Fanta', 'unidad', 'gaseosas', provDistribuidora, 20, 20);
+  const insumo = async (nombre, unidad, categoria, stock) =>
+    (
+      await db.run(
+        `INSERT INTO insumos (nombre, unidad_medida, categoria, proveedor_id, stock_actual, stock_inicial)
+         VALUES ($1,$2,$3,$4,$5,$5) RETURNING id`,
+        [nombre, unidad, categoria, provDistribuidora, stock]
+      )
+    ).lastInsertRowid;
 
-  // Conecta cada bebida del menú (categoría "Bebidas") con su producto de inventario
-  // del mismo nombre, 1 unidad vendida = 1 unidad descontada del stock.
-  const buscarPlatoBebida = db.prepare(
-    `SELECT p.id FROM platos p JOIN categorias c ON c.id = p.categoria_id
-     WHERE c.nombre = 'Bebidas' AND p.nombre = ?`
-  );
-  const buscarInsumo = db.prepare('SELECT id FROM insumos WHERE nombre = ?');
-  const insertarReceta = db.prepare(
-    'INSERT INTO receta_insumo (plato_id, insumo_id, cantidad_consumida) VALUES (?, ?, 1)'
-  );
+  const idInsumoImperial = await insumo('Cerveza Imperial', 'unidad', 'cervezas', 48);
+  const idInsumoPilsen = await insumo('Cerveza Pilsen', 'unidad', 'cervezas', 36);
+  const idInsumoBavaria = await insumo('Cerveza Bavaria', 'unidad', 'cervezas', 24);
+  await insumo('Ron añejo', 'botella', 'licores', 5);
+  await insumo('Guaro', 'botella', 'licores', 6);
+  const idInsumoCoca = await insumo('Coca-Cola', 'unidad', 'gaseosas', 30);
+  const idInsumoFanta = await insumo('Fanta', 'unidad', 'gaseosas', 20);
 
-  for (const nombre of ['Cerveza Imperial', 'Cerveza Pilsen', 'Cerveza Bavaria', 'Coca-Cola', 'Fanta']) {
-    const plato = buscarPlatoBebida.get(nombre);
-    const insumo = buscarInsumo.get(nombre);
-    if (plato && insumo) insertarReceta.run(plato.id, insumo.id);
-  }
+  const receta = async (platoId, insumoId) =>
+    db.run('INSERT INTO receta_insumo (plato_id, insumo_id, cantidad_consumida) VALUES ($1,$2,1)', [
+      platoId,
+      insumoId,
+    ]);
+
+  await receta(idBebidaPorNombre['Cerveza Imperial'], idInsumoImperial);
+  await receta(idBebidaPorNombre['Cerveza Pilsen'], idInsumoPilsen);
+  await receta(idBebidaPorNombre['Cerveza Bavaria'], idInsumoBavaria);
+  await receta(idBebidaPorNombre['Coca-Cola'], idInsumoCoca);
+  await receta(idBebidaPorNombre['Fanta'], idInsumoFanta);
 }
 
-function iniciar() {
-  ejecutarMigraciones();
-  sembrarDatosDemo();
+async function iniciar() {
+  await ejecutarMigraciones();
+  await sembrarDatosDemo();
 }
 
-module.exports = { db, iniciar, transaccion };
+module.exports = { db, pool, iniciar, transaccion };
