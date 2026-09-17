@@ -79,6 +79,10 @@ CREATE TABLE IF NOT EXISTS insumos (
 -- (como tu Supabase) sin tener que tocar nada a mano — se vuelve a correr cada arranque.
 ALTER TABLE insumos ADD COLUMN IF NOT EXISTS consumo_interno REAL NOT NULL DEFAULT 0;
 
+-- "Quitar" un producto con historial real (ventas, rellenos, etc.) no se puede borrar
+-- de la base de datos sin perder ese historial — en vez de eso, se oculta con esto.
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS activo INTEGER NOT NULL DEFAULT 1;
+
 -- Receta: cuánto insumo consume un plato/trago cada vez que se vende
 CREATE TABLE IF NOT EXISTS receta_insumo (
   id SERIAL PRIMARY KEY,

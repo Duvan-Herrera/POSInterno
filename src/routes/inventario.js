@@ -8,6 +8,7 @@ router.get('/insumos', async (req, res) => {
   const insumos = await db.all(
     `SELECT i.*, p.nombre AS proveedor_nombre
      FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
+     WHERE i.activo = 1
      ORDER BY i.categoria, i.nombre`
   );
   res.json(insumos);
@@ -173,12 +174,22 @@ router.post('/insumos', async (req, res) => {
       .json({ error: 'nombre, unidad_medida y categoria son obligatorios' });
   }
 
+  const existente = await db.get(
+    'SELECT id FROM insumos WHERE activo = 1 AND LOWER(nombre) = LOWER($1)',
+    [nombre.trim()]
+  );
+  if (existente) {
+    return res.status(400).json({
+      error: `Ya existe un producto llamado "${nombre.trim()}". Si le va a llegar más stock, usa "Rellenar Stock" en vez de crear uno nuevo — así no se duplica.`,
+    });
+  }
+
   const inicial = stock_actual || 0;
   const id = (
     await db.run(
       `INSERT INTO insumos (nombre, unidad_medida, categoria, proveedor_id, stock_actual, stock_inicial)
        VALUES ($1,$2,$3,$4,$5,$5) RETURNING id`,
-      [nombre, unidad_medida, categoria, proveedor_id || null, inicial]
+      [nombre.trim(), unidad_medida, categoria, proveedor_id || null, inicial]
     )
   ).lastInsertRowid;
 
@@ -191,6 +202,20 @@ router.put('/insumos/:id', async (req, res) => {
   const insumo = await db.get('SELECT * FROM insumos WHERE id = $1', [req.params.id]);
   if (!insumo) return res.status(404).json({ error: 'Producto no encontrado' });
 
+  const nombreFinal = nombre ? nombre.trim() : insumo.nombre;
+
+  if (nombreFinal.toLowerCase() !== insumo.nombre.toLowerCase()) {
+    const existente = await db.get(
+      'SELECT id FROM insumos WHERE activo = 1 AND LOWER(nombre) = LOWER($1) AND id != $2',
+      [nombreFinal, req.params.id]
+    );
+    if (existente) {
+      return res
+        .status(400)
+        .json({ error: `Ya existe otro producto llamado "${nombreFinal}".` });
+    }
+  }
+
   const nuevoStock =
     stock_actual === undefined || stock_actual === null ? insumo.stock_actual : Number(stock_actual);
 
@@ -200,7 +225,7 @@ router.put('/insumos/:id', async (req, res) => {
          unidades_vendidas = 0, consumo_interno = 0, proveedor_id = $5
      WHERE id = $6`,
     [
-      nombre || insumo.nombre,
+      nombreFinal,
       categoria || insumo.categoria,
       unidad_medida || insumo.unidad_medida,
       nuevoStock,
@@ -212,9 +237,10 @@ router.put('/insumos/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Elimina un producto de inventario (si ya no lo vas a manejar)
+// "Quita" un producto de la vista sin borrar su historial real (ventas, rellenos,
+// mermas, etc.) — lo oculta en vez de eliminarlo, para no romper reportes pasados.
 router.delete('/insumos/:id', async (req, res) => {
-  await db.run('DELETE FROM insumos WHERE id = $1', [req.params.id]);
+  await db.run('UPDATE insumos SET activo = 0 WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });
 
