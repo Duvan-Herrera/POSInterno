@@ -1,18 +1,6 @@
-const nodemailer = require('nodemailer');
 const ExcelJS = require('exceljs');
 const { db } = require('../db');
-
-function crearTransportador() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-}
+const { enviarCorreo } = require('./correoService');
 
 async function obtenerInventarioCompleto() {
   return db.all(
@@ -184,25 +172,19 @@ async function enviarReporteConfiguracion(configId) {
   let exito = true;
   let error = null;
 
-  try {
-    const transportador = crearTransportador();
-    await transportador.sendMail({
-      from: process.env.SMTP_FROM,
-      to: destinatarios.join(','),
-      subject: asunto,
-      html,
-      attachments: [
-        {
-          filename: `inventario-${fechaTexto.replace(/\//g, '-')}.xlsx`,
-          content: excelBuffer,
-          contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        },
-      ],
-    });
-  } catch (err) {
-    exito = false;
-    error = err.message;
-  }
+  const resultadoCorreo = await enviarCorreo({
+    to: destinatarios,
+    subject: asunto,
+    html,
+    attachments: [
+      {
+        filename: `inventario-${fechaTexto.replace(/\//g, '-')}.xlsx`,
+        content: excelBuffer,
+      },
+    ],
+  });
+  exito = resultadoCorreo.exito;
+  error = resultadoCorreo.error || null;
 
   await db.run(
     `INSERT INTO reportes_enviados (config_id, destinatarios, asunto, contenido_html, exito, error)
@@ -234,18 +216,7 @@ async function enviarNotificacionRelleno(reporte) {
     </table>`;
   const html = plantillaCorreo('Aviso de reabastecimiento', cuerpo);
 
-  try {
-    const transportador = crearTransportador();
-    await transportador.sendMail({
-      from: process.env.SMTP_FROM,
-      to: destinatario,
-      subject: asunto,
-      html,
-    });
-    return { exito: true };
-  } catch (err) {
-    return { exito: false, error: err.message };
-  }
+  return enviarCorreo({ to: destinatario, subject: asunto, html });
 }
 
 // Envía de una vez el informe de cuánto se ha vendido de cada producto (por categoría),
@@ -262,28 +233,19 @@ async function enviarInformeVentasAhora() {
   const html = construirHtmlReporte(insumos);
   const excelBuffer = await construirExcelReporte(insumos);
 
-  let exito = true;
-  let error = null;
-
-  try {
-    const transportador = crearTransportador();
-    await transportador.sendMail({
-      from: process.env.SMTP_FROM,
-      to: destinatario,
-      subject: asunto,
-      html,
-      attachments: [
-        {
-          filename: `informe-ventas-${fechaTexto.replace(/\//g, '-')}.xlsx`,
-          content: excelBuffer,
-          contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        },
-      ],
-    });
-  } catch (err) {
-    exito = false;
-    error = err.message;
-  }
+  const resultadoCorreo = await enviarCorreo({
+    to: destinatario,
+    subject: asunto,
+    html,
+    attachments: [
+      {
+        filename: `informe-ventas-${fechaTexto.replace(/\//g, '-')}.xlsx`,
+        content: excelBuffer,
+      },
+    ],
+  });
+  const exito = resultadoCorreo.exito;
+  const error = resultadoCorreo.error || null;
 
   await db.run(
     `INSERT INTO reportes_enviados (config_id, destinatarios, asunto, contenido_html, exito, error)
@@ -406,25 +368,19 @@ async function enviarReporteRellenoMultiple(reportes) {
     exito = false;
     error = 'No hay ADMIN_EMAIL configurado en el .env';
   } else {
-    try {
-      const transportador = crearTransportador();
-      await transportador.sendMail({
-        from: process.env.SMTP_FROM,
-        to: destinatario,
-        subject: asunto,
-        html,
-        attachments: [
-          {
-            filename: `reabastecimiento-${fechaTexto.replace(/\//g, '-')}.xlsx`,
-            content: excelBuffer,
-            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          },
-        ],
-      });
-    } catch (err) {
-      exito = false;
-      error = err.message;
-    }
+    const resultadoCorreo = await enviarCorreo({
+      to: destinatario,
+      subject: asunto,
+      html,
+      attachments: [
+        {
+          filename: `reabastecimiento-${fechaTexto.replace(/\//g, '-')}.xlsx`,
+          content: excelBuffer,
+        },
+      ],
+    });
+    exito = resultadoCorreo.exito;
+    error = resultadoCorreo.error || null;
   }
 
   await db.run(

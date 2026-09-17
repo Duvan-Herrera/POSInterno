@@ -1,19 +1,7 @@
-const nodemailer = require('nodemailer');
 const ExcelJS = require('exceljs');
 const { db } = require('../db');
 const { detalleVentasDeFecha } = require('./reporteVentasService');
-
-function crearTransportador() {
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-}
+const { enviarCorreo } = require('./correoService');
 
 function construirHtmlVentas(detalle) {
   const filasMetodo = detalle.porMetodoPago
@@ -100,9 +88,7 @@ async function enviarInformeVentas(fecha) {
   const html = construirHtmlVentas(detalle);
   const excelBuffer = await construirExcelVentas(detalle);
 
-  const transportador = crearTransportador();
-  await transportador.sendMail({
-    from: process.env.SMTP_FROM,
+  const resultado = await enviarCorreo({
     to: destinatario,
     subject: asunto,
     html,
@@ -110,10 +96,11 @@ async function enviarInformeVentas(fecha) {
       {
         filename: `ventas-${fecha}.xlsx`,
         content: excelBuffer,
-        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       },
     ],
   });
+
+  if (!resultado.exito) throw new Error(resultado.error);
 
   return { asunto, destinatario, detalle };
 }
