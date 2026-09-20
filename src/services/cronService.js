@@ -35,11 +35,15 @@ function programarTarea(config) {
   if (!config.activo) return;
 
   const expresion = expresionCron(config.dia_semana, config.hora);
-  const tarea = cron.schedule(expresion, () => {
-    enviarReporteConfiguracion(config.id).catch((err) => {
-      console.error(`Error enviando reporte ${config.id}:`, err.message);
-    });
-  });
+  const tarea = cron.schedule(
+    expresion,
+    () => {
+      enviarReporteConfiguracion(config.id).catch((err) => {
+        console.error(`Error enviando reporte ${config.id}:`, err.message);
+      });
+    },
+    { timezone: 'America/Costa_Rica' }
+  );
 
   tareasActivas.set(config.id, tarea);
 }
