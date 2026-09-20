@@ -203,6 +203,9 @@ router.put('/insumos/:id', async (req, res) => {
   if (!insumo) return res.status(404).json({ error: 'Producto no encontrado' });
 
   const nombreFinal = nombre ? nombre.trim() : insumo.nombre;
+  const categoriaFinal = categoria || insumo.categoria;
+  const unidadFinal = unidad_medida || insumo.unidad_medida;
+  const proveedorFinal = proveedor_id === undefined ? insumo.proveedor_id : proveedor_id || null;
 
   if (nombreFinal.toLowerCase() !== insumo.nombre.toLowerCase()) {
     const existente = await db.get(
@@ -216,23 +219,27 @@ router.put('/insumos/:id', async (req, res) => {
     }
   }
 
-  const nuevoStock =
-    stock_actual === undefined || stock_actual === null ? insumo.stock_actual : Number(stock_actual);
+  // Solo si de verdad viene una cantidad en el body se corrige el stock y se
+  // reinicia el conteo — un simple cambio de nombre/categoría nunca toca números.
+  const seCorrigioStock = stock_actual !== undefined && stock_actual !== null;
 
-  await db.run(
-    `UPDATE insumos
-     SET nombre = $1, categoria = $2, unidad_medida = $3, stock_actual = $4, stock_inicial = $4,
-         unidades_vendidas = 0, consumo_interno = 0, proveedor_id = $5
-     WHERE id = $6`,
-    [
-      nombreFinal,
-      categoria || insumo.categoria,
-      unidad_medida || insumo.unidad_medida,
-      nuevoStock,
-      proveedor_id === undefined ? insumo.proveedor_id : proveedor_id || null,
-      req.params.id,
-    ]
-  );
+  if (seCorrigioStock) {
+    const nuevoStock = Number(stock_actual);
+    await db.run(
+      `UPDATE insumos
+       SET nombre = $1, categoria = $2, unidad_medida = $3, proveedor_id = $4,
+           stock_actual = $5, stock_inicial = $5, unidades_vendidas = 0, consumo_interno = 0
+       WHERE id = $6`,
+      [nombreFinal, categoriaFinal, unidadFinal, proveedorFinal, nuevoStock, req.params.id]
+    );
+  } else {
+    await db.run(
+      `UPDATE insumos
+       SET nombre = $1, categoria = $2, unidad_medida = $3, proveedor_id = $4
+       WHERE id = $5`,
+      [nombreFinal, categoriaFinal, unidadFinal, proveedorFinal, req.params.id]
+    );
+  }
 
   res.json({ ok: true });
 });
