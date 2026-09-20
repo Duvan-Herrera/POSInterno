@@ -123,6 +123,10 @@ html, body {
 .boton.pequeno { padding: 9px 18px; font-size: 15px; }
 .boton.diminuto { padding: 6px 12px; font-size: 13px; }
 .boton:disabled { opacity: 0.5; cursor: not-allowed; }
+.boton.peligro { background: #a32d2d; color: #fff; border: none; }
+.boton.peligro:hover { background: #8a2424; }
+.boton.advertencia { background: transparent; color: #b5620a; border: 2px solid #e0aa5c; }
+.boton.advertencia:hover { background: #fdf0dc; }
 
 input, select {
   padding: 11px 14px;

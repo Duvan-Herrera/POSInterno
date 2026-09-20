@@ -125,7 +125,7 @@
       <label style="font-size:13px;">Cantidad inicial correcta</label>
       <input type="number" id="corregir-stock" style="width:100%; margin-bottom:14px;">
       <div style="display:flex; gap:8px;">
-        <button class="boton" style="background:#a32d2d;" onclick="guardarCorreccionInicial()">Sí, reiniciar con este número</button>
+        <button class="boton advertencia" style="background:#e0aa5c; color:#fff; border:none;" onclick="guardarCorreccionInicial()">Sí, reiniciar con este número</button>
         <button class="boton secundario" onclick="document.getElementById('modal-corregir-inicial').style.display='none'">Cancelar</button>
       </div>
     </div>
@@ -184,6 +184,7 @@
           const fila = document.createElement('div');
           fila.className = 'fila';
           fila.style.flexWrap = 'wrap';
+          fila.style.alignItems = 'flex-start';
           fila.innerHTML = `
             <div>
               <div style="font-weight:700; font-size:17px;">${insumo.nombre}</div>
@@ -197,14 +198,16 @@
                 Proveedor: ${insumo.proveedor_nombre || 'sin asignar'}
               </div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <label style="font-size:11px; color:#7a6650;">Cant. a rellenar</label>
-                <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:80px; text-align:center;">
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <label style="font-size:11px; color:#7a6650;">Llegó:</label>
+                <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">
               </div>
-              <button class="boton secundario pequeno" onclick="abrirEditar(${insumo.id})">Editar</button>
-              <button class="boton secundario pequeno" style="border-color:#a32d2d; color:#a32d2d;" onclick="abrirCorregirInicial(${insumo.id})">Corregir inicial</button>
-              <button class="boton secundario pequeno" style="border-color:#a32d2d; color:#a32d2d;" onclick="quitarProducto(${insumo.id}, '${insumo.nombre}')">Quitar</button>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button class="boton secundario pequeno" onclick="abrirEditar(${insumo.id})">Editar</button>
+                <button class="boton advertencia pequeno" onclick="abrirCorregirInicial(${insumo.id})">Corregir inicial</button>
+                <button class="boton peligro pequeno" onclick="quitarProducto(${insumo.id}, '${insumo.nombre}')">Quitar</button>
+              </div>
             </div>
           `;
           contenedor.appendChild(fila);
