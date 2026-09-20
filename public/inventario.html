@@ -73,16 +73,16 @@
       <button class="boton" onclick="agregarProducto()">Agregar</button>
     </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:30px; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
-      <div class="seccion-titulo" style="margin:0;">Existencias</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="boton secundario" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
-        <button class="boton secundario" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
-        <button class="boton secundario" onclick="abrirConsumoInterno()">Consumo Interno / Dueño</button>
+    <div style="margin-top:30px; margin-bottom:8px;">
+      <div class="seccion-titulo" style="margin:0 0 12px;">Existencias</div>
+      <div class="grid-botones-existencias">
+        <button class="boton info" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
+        <button class="boton info" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
+        <button class="boton advertencia" onclick="abrirConsumoInterno()">Consumo Interno / Dueño</button>
         <button class="boton" onclick="confirmarRellenarTodos()">Rellenar Stock</button>
       </div>
     </div>
-    <p style="font-size:13px; color:#7a6650; margin-top:-8px;">Pon la cantidad que llegó junto a cada producto y dale "Rellenar Stock" arriba — se actualizan todos de una vez.</p>
+    <p style="font-size:13px; color:#7a6650; margin-top:8px;">Pon la cantidad que llegó junto a cada producto y dale "Rellenar Stock" arriba — se actualizan todos de una vez.</p>
     <div id="categorias"></div>
   </div>
 
