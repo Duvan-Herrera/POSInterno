@@ -53,7 +53,7 @@ async function ventasPorDia(dias) {
      FROM pagos
      WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 day')
      GROUP BY periodo
-     ORDER BY periodo ASC`,
+     ORDER BY periodo DESC`,
     [dias]
   );
 }
@@ -67,7 +67,7 @@ async function ventasPorSemana(semanas) {
      FROM pagos
      WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 day')
      GROUP BY periodo
-     ORDER BY periodo ASC`,
+     ORDER BY periodo DESC`,
     [semanas * 7]
   );
 }
@@ -80,7 +80,7 @@ async function ventasPorMes(meses) {
      FROM pagos
      WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 month')
      GROUP BY periodo
-     ORDER BY periodo ASC`,
+     ORDER BY periodo DESC`,
     [meses]
   );
 }

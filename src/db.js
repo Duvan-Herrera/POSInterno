@@ -13,9 +13,14 @@ const connectionString =
   process.env.DATABASE_URL ||
   'postgresql://postgres:postgres@localhost:5432/rancho_test';
 
+// Sin esto, Postgres/Supabase guarda NOW() en UTC — así que cualquier venta hecha
+// después de las 6pm hora de Costa Rica (UTC-6) quedaba fechada al día SIGUIENTE.
+// Se fija como parámetro de la propia conexión (no con un SET aparte después de
+// conectar) para que quede listo desde el primer instante, sin condiciones de carrera.
 const pool = new Pool({
   connectionString,
   ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false },
+  options: '-c timezone=America/Costa_Rica',
 });
 
 // Adaptador con la misma forma en toda la app: get() una fila, all() varias,
