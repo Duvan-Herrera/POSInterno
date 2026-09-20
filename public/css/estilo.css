@@ -125,10 +125,10 @@ html, body {
 .boton:disabled { opacity: 0.5; cursor: not-allowed; }
 .boton.peligro { background: #a32d2d; color: #fff; border: none; }
 .boton.peligro:hover { background: #8a2424; }
-.boton.advertencia { background: transparent; color: #b5620a; border: 2px solid #e0aa5c; }
-.boton.advertencia:hover { background: #fdf0dc; }
-.boton.info { background: transparent; color: #2c6e6a; border: 2px solid #7ab5b0; }
-.boton.info:hover { background: #e8f4f3; }
+.boton.advertencia { background: #e0aa5c; color: #fff; border: none; }
+.boton.advertencia:hover { background: #c9924a; }
+.boton.info { background: #3a8a85; color: #fff; border: none; }
+.boton.info:hover { background: #2f716d; }
 
 .grid-botones-existencias { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:640px; }
 @media (max-width: 560px) {
