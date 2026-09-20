@@ -1,14 +1,18 @@
 const { db } = require('../db');
 
+// Hora "de ahora mismo" en Costa Rica, explícita — no depende de la zona horaria
+// de la sesión/conexión (el Transaction Pooler de Supabase no la respeta siempre).
+const AHORA_CR = "(NOW() AT TIME ZONE 'America/Costa_Rica')";
+
 // Calcula el punto de partida SQL según el periodo pedido
 function inicioPorPeriodo(periodo) {
   switch (periodo) {
     case 'dia':
-      return "date_trunc('day', NOW())";
+      return `date_trunc('day', ${AHORA_CR})`;
     case 'semana':
-      return "date_trunc('week', NOW())";
+      return `date_trunc('week', ${AHORA_CR})`;
     case 'mes':
-      return "date_trunc('month', NOW())";
+      return `date_trunc('month', ${AHORA_CR})`;
     default:
       throw new Error('Periodo inválido: use dia, semana o mes');
   }
@@ -51,7 +55,7 @@ async function ventasPorDia(dias) {
     `SELECT TO_CHAR(fecha::timestamp, 'YYYY-MM-DD') AS periodo,
             COALESCE(SUM(monto_total), 0) AS total, COUNT(*) AS numero_facturas
      FROM pagos
-     WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 day')
+     WHERE estado = 'activa' AND fecha::timestamp >= (NOW() AT TIME ZONE 'America/Costa_Rica') - ($1 * INTERVAL '1 day')
      GROUP BY periodo
      ORDER BY periodo DESC`,
     [dias]
@@ -65,7 +69,7 @@ async function ventasPorSemana(semanas) {
             TO_CHAR(MIN(fecha::timestamp)::date, 'YYYY-MM-DD') AS desde,
             COALESCE(SUM(monto_total), 0) AS total, COUNT(*) AS numero_facturas
      FROM pagos
-     WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 day')
+     WHERE estado = 'activa' AND fecha::timestamp >= (NOW() AT TIME ZONE 'America/Costa_Rica') - ($1 * INTERVAL '1 day')
      GROUP BY periodo
      ORDER BY periodo DESC`,
     [semanas * 7]
@@ -78,7 +82,7 @@ async function ventasPorMes(meses) {
     `SELECT TO_CHAR(fecha::timestamp, 'YYYY-MM') AS periodo,
             COALESCE(SUM(monto_total), 0) AS total, COUNT(*) AS numero_facturas
      FROM pagos
-     WHERE estado = 'activa' AND fecha::timestamp >= NOW() - ($1 * INTERVAL '1 month')
+     WHERE estado = 'activa' AND fecha::timestamp >= (NOW() AT TIME ZONE 'America/Costa_Rica') - ($1 * INTERVAL '1 month')
      GROUP BY periodo
      ORDER BY periodo DESC`,
     [meses]

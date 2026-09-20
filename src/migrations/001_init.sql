@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS puntos_servicio (
 -- Grupos de mesas unidas: una cuenta puede colgar de un grupo con 1 o varios puntos
 CREATE TABLE IF NOT EXISTS grupos_mesa (
   id SERIAL PRIMARY KEY,
-  fecha_creacion TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha_creacion TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   activo INTEGER NOT NULL DEFAULT 1
 );
 
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS receta_insumo (
 CREATE TABLE IF NOT EXISTS pedidos_proveedor (
   id SERIAL PRIMARY KEY,
   proveedor_id INTEGER NOT NULL REFERENCES proveedores(id),
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   estado TEXT NOT NULL DEFAULT 'enviado'
 );
 
@@ -112,7 +112,7 @@ CREATE TABLE IF NOT EXISTS cuentas (
   id SERIAL PRIMARY KEY,
   grupo_id INTEGER NOT NULL REFERENCES grupos_mesa(id),
   estado TEXT NOT NULL DEFAULT 'abierta' CHECK (estado IN ('abierta', 'cerrada')),
-  fecha_apertura TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha_apertura TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   fecha_cierre TEXT
 );
 
@@ -122,7 +122,7 @@ CREATE TABLE IF NOT EXISTS subcuentas (
   id SERIAL PRIMARY KEY,
   cuenta_id INTEGER NOT NULL REFERENCES cuentas(id),
   nombre TEXT NOT NULL,
-  fecha_creacion TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS')
+  fecha_creacion TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS')
 );
 
 CREATE TABLE IF NOT EXISTS items_cuenta (
@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS ajustes_precio (
   precio_anterior REAL NOT NULL,
   precio_nuevo REAL NOT NULL,
   motivo TEXT NOT NULL,
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS')
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS')
 );
 
 CREATE TABLE IF NOT EXISTS pagos (
@@ -152,7 +152,7 @@ CREATE TABLE IF NOT EXISTS pagos (
   monto_total REAL NOT NULL,
   metodo_pago TEXT NOT NULL, -- 'efectivo', 'tarjeta', 'sinpe', o 'mixto' si se combinó
   estado TEXT NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa', 'anulada')),
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   numero_factura TEXT NOT NULL UNIQUE
 );
 
@@ -179,7 +179,7 @@ CREATE TABLE IF NOT EXISTS rellenos_stock (
   habia REAL NOT NULL,
   se_agrego REAL NOT NULL,
   ahora REAL NOT NULL,
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   correo_enviado INTEGER NOT NULL DEFAULT 0,
   correo_error TEXT
 );
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS consumos_internos (
   nombre_insumo TEXT NOT NULL,
   cantidad REAL NOT NULL,
   motivo TEXT,
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS')
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS')
 );
 
 -- ==========================================================
@@ -207,7 +207,7 @@ CREATE TABLE IF NOT EXISTS historial_anulaciones (
   monto_original REAL NOT NULL,
   solicitado_por TEXT NOT NULL,
   autorizado_por TEXT NOT NULL,
-  fecha_anulacion TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha_anulacion TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   motivo TEXT NOT NULL,
   ya_se_preparo INTEGER NOT NULL DEFAULT 0
 );
@@ -217,7 +217,7 @@ CREATE TABLE IF NOT EXISTS mermas (
   insumo_id INTEGER NOT NULL REFERENCES insumos(id),
   cantidad REAL NOT NULL,
   motivo TEXT,
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   anulacion_id INTEGER REFERENCES historial_anulaciones(id)
 );
 
@@ -231,7 +231,7 @@ CREATE TABLE IF NOT EXISTS historial_liberaciones_mesa (
   cuenta_afectada_id INTEGER,
   autorizado_por TEXT NOT NULL,
   motivo TEXT NOT NULL,
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS')
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS')
 );
 
 -- ==========================================================
@@ -254,10 +254,28 @@ CREATE TABLE IF NOT EXISTS destinatarios_reporte (
 CREATE TABLE IF NOT EXISTS reportes_enviados (
   id SERIAL PRIMARY KEY,
   config_id INTEGER REFERENCES configuracion_reportes(id),
-  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS'),
+  fecha TEXT NOT NULL DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS'),
   destinatarios TEXT NOT NULL,
   asunto TEXT NOT NULL,
   contenido_html TEXT NOT NULL,
   exito INTEGER NOT NULL DEFAULT 1,
   error TEXT
 );
+
+-- ==========================================================
+-- Corrige el DEFAULT de fecha en tablas que ya existían (como en Supabase) antes
+-- de agregar AT TIME ZONE — sin esto, esas tablas seguirían guardando en UTC
+-- aunque el CREATE TABLE de arriba ya esté corregido, porque CREATE TABLE
+-- IF NOT EXISTS no toca nada si la tabla ya existe.
+-- ==========================================================
+ALTER TABLE grupos_mesa ALTER COLUMN fecha_creacion SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE cuentas ALTER COLUMN fecha_apertura SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE subcuentas ALTER COLUMN fecha_creacion SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE ajustes_precio ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE pagos ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE rellenos_stock ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE consumos_internos ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE historial_anulaciones ALTER COLUMN fecha_anulacion SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE mermas ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE historial_liberaciones_mesa ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');
+ALTER TABLE reportes_enviados ALTER COLUMN fecha SET DEFAULT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS');

@@ -158,7 +158,7 @@ async function pagarItems(cuentaId, itemIds, metodos) {
 
     if (pendientes === 0) {
       await tx.run(
-        "UPDATE cuentas SET estado = 'cerrada', fecha_cierre = TO_CHAR(NOW(), 'YYYY-MM-DD HH24:MI:SS') WHERE id = $1",
+        "UPDATE cuentas SET estado = 'cerrada', fecha_cierre = TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica', 'YYYY-MM-DD HH24:MI:SS') WHERE id = $1",
         [cuentaId]
       );
 

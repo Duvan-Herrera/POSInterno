@@ -133,15 +133,15 @@ async function obtenerRellenosDeHoy() {
        i.categoria,
        i.unidad_medida,
        (SELECT habia FROM rellenos_stock d
-        WHERE d.insumo_id = r.insumo_id AND (d.fecha::timestamp)::date = CURRENT_DATE
+        WHERE d.insumo_id = r.insumo_id AND (d.fecha::timestamp)::date = (NOW() AT TIME ZONE 'America/Costa_Rica')::date
         ORDER BY d.fecha ASC, d.id ASC LIMIT 1) AS habia,
        SUM(r.se_agrego) AS "seAgrego",
        (SELECT ahora FROM rellenos_stock d
-        WHERE d.insumo_id = r.insumo_id AND (d.fecha::timestamp)::date = CURRENT_DATE
+        WHERE d.insumo_id = r.insumo_id AND (d.fecha::timestamp)::date = (NOW() AT TIME ZONE 'America/Costa_Rica')::date
         ORDER BY d.fecha DESC, d.id DESC LIMIT 1) AS ahora
      FROM rellenos_stock r
      JOIN insumos i ON i.id = r.insumo_id
-     WHERE (r.fecha::timestamp)::date = CURRENT_DATE
+     WHERE (r.fecha::timestamp)::date = (NOW() AT TIME ZONE 'America/Costa_Rica')::date
      GROUP BY r.insumo_id, r.nombre_insumo, i.categoria, i.unidad_medida
      ORDER BY i.categoria, r.nombre_insumo`
   );
