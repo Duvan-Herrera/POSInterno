@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rancho del Marisco · Mesas</title>
+<link rel="stylesheet" href="/css/estilo.css">
+</head>
+<body>
+  <div class="barra-superior">
+    <span class="marca">Rancho del Marisco</span>
+    <button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav">
+      <a href="/" class="activo">Mesas</a>
+      <a href="/facturas.html">Facturas</a>
+      <a href="/inventario.html">Inventario</a>
+      <a href="/informe-inventario.html">Informe Inventario</a>
+      <a href="/reportes.html">Reportes</a>
+    </nav>
+  </div>
+
+  <div class="contenido">
+    <div style="margin-bottom:16px;">
+      <button class="boton secundario pequeno" id="boton-modo" onclick="alternarModoUnir()">Unir mesas</button>
+    </div>
+    <div id="seleccion-info" style="display:none; margin-bottom:16px; background:#e6f1fb; padding:12px; border-radius:8px;">
+      <span id="seleccion-texto"></span>
+      <button class="boton pequeno" onclick="unirSeleccion()" style="margin-left:12px;">Confirmar y abrir cuenta</button>
+      <button class="boton secundario pequeno" onclick="limpiarSeleccion()">Cancelar</button>
+    </div>
+
+    <div id="zonas"></div>
+  </div>
+
+  <div id="modal-agregar-mesa" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <h3 style="margin-top:0;">Agregar a esta zona</h3>
+      <label style="font-size:13px;">Tipo</label>
+      <select id="nueva-tipo" style="width:100%; margin-bottom:10px;">
+        <option value="mesa">Mesa</option>
+        <option value="barra">Puesto de barra</option>
+      </select>
+      <label style="font-size:13px;">Etiqueta (nombre que verá el mesero)</label>
+      <input type="text" id="nueva-etiqueta" style="width:100%; margin-bottom:10px;">
+      <label style="font-size:13px;">Capacidad (personas)</label>
+      <input type="number" id="nueva-capacidad" value="4" min="1" style="width:100%; margin-bottom:14px;">
+      <div style="display:flex; gap:8px;">
+        <button class="boton" onclick="confirmarAgregarMesa()">Agregar</button>
+        <button class="boton secundario" onclick="document.getElementById('modal-agregar-mesa').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/nav.js"></script>
+  <script src="/js/dialogos.js"></script>
+  <script>
+    let seleccionadas = [];
+    let modoUnir = false;
+
+    function alternarModoUnir() {
+      modoUnir = !modoUnir;
+      document.getElementById('boton-modo').textContent = modoUnir ? 'Cancelar modo unir' : 'Unir mesas';
+      if (!modoUnir) limpiarSeleccion();
+    }
+
+    async function cargar() {
+      const [zonas, puntos] = await Promise.all([apiGet('/zonas'), apiGet('/puntos')]);
+      const contenedor = document.getElementById('zonas');
+      contenedor.innerHTML = '';
+
+      for (const zona of zonas) {
+        const puntosZona = puntos.filter((p) => p.zona_id === zona.id);
+        const titulo = document.createElement('div');
+        titulo.className = 'seccion-titulo';
+        titulo.textContent = zona.nombre;
+        contenedor.appendChild(titulo);
+
+        const rejilla = document.createElement('div');
+        rejilla.className = 'rejilla';
+
+        for (const punto of puntosZona) {
+          const tarjeta = document.createElement('div');
+          const unida = punto.cuenta_activa_id ? 'unida' : '';
+          tarjeta.className = `tarjeta ${punto.estado} ${unida}`;
+
+          let linkAccion = '';
+          if (punto.estado === 'libre') {
+            linkAccion = `<button class="boton reservar-mesa diminuto" style="margin-top:8px; width:100%;" onclick="event.stopPropagation(); reservarMesa(${punto.id})">Reservar</button>`;
+          } else if (punto.estado === 'reservada') {
+            linkAccion = `<button class="boton secundario diminuto" style="margin-top:8px; width:100%;" onclick="event.stopPropagation(); cancelarReserva(${punto.id})">Cancelar reserva</button>`;
+          }
+
+          tarjeta.innerHTML = `<div>${punto.etiqueta}</div><div class="etiqueta-estado">${punto.estado}</div>${linkAccion}`;
+          tarjeta.onclick = () => manejarClic(punto);
+          rejilla.appendChild(tarjeta);
+        }
+
+        const tarjetaAgregar = document.createElement('div');
+        tarjetaAgregar.className = 'tarjeta';
+        tarjetaAgregar.style.cssText = 'border-style:dashed; display:flex; align-items:center; justify-content:center; color:#c1522e; font-weight:700; font-size:22px;';
+        tarjetaAgregar.textContent = '+';
+        tarjetaAgregar.onclick = () => abrirAgregarMesa(zona, puntosZona);
+        rejilla.appendChild(tarjetaAgregar);
+
+        contenedor.appendChild(rejilla);
+      }
+    }
+
+    async function manejarClic(punto) {
+      if (punto.estado === 'ocupada' && punto.cuenta_activa_id) {
+        window.location.href = `/cuenta.html?id=${punto.cuenta_activa_id}`;
+        return;
+      }
+      if (punto.estado !== 'libre' && punto.estado !== 'reservada') return;
+
+      if (!modoUnir) {
+        const cuenta = await apiPost('/cuentas', { punto_ids: [punto.id] });
+        window.location.href = `/cuenta.html?id=${cuenta.id}`;
+        return;
+      }
+
+      const idx = seleccionadas.indexOf(punto.id);
+      if (idx >= 0) seleccionadas.splice(idx, 1);
+      else seleccionadas.push(punto.id);
+      actualizarSeleccionUI();
+    }
+
+    async function reservarMesa(puntoId) {
+      await apiPut(`/puntos/${puntoId}/estado`, { estado: 'reservada' });
+      cargar();
+    }
+
+    async function cancelarReserva(puntoId) {
+      await apiPut(`/puntos/${puntoId}/estado`, { estado: 'libre' });
+      cargar();
+    }
+
+    function actualizarSeleccionUI() {
+      const info = document.getElementById('seleccion-info');
+      if (seleccionadas.length === 0) {
+        info.style.display = 'none';
+        return;
+      }
+      info.style.display = 'block';
+      document.getElementById('seleccion-texto').textContent =
+        seleccionadas.length === 1
+          ? '1 mesa seleccionada'
+          : `${seleccionadas.length} mesas seleccionadas`;
+    }
+
+    function limpiarSeleccion() {
+      seleccionadas = [];
+      actualizarSeleccionUI();
+    }
+
+    async function unirSeleccion() {
+      const cuenta = await apiPost('/cuentas', { punto_ids: seleccionadas });
+      window.location.href = `/cuenta.html?id=${cuenta.id}`;
+    }
+
+    let zonaParaAgregar = null;
+
+    function abrirAgregarMesa(zona, puntosZona) {
+      zonaParaAgregar = zona.id;
+      const mesas = puntosZona.filter((p) => p.tipo === 'mesa').length;
+      const barras = puntosZona.filter((p) => p.tipo === 'barra').length;
+      const tipoSugerido = barras > mesas ? 'barra' : 'mesa';
+
+      document.getElementById('nueva-tipo').value = tipoSugerido;
+      document.getElementById('nueva-etiqueta').value =
+        tipoSugerido === 'mesa' ? `Mesa ${mesas + 1}` : `B${barras + 1}`;
+      document.getElementById('nueva-capacidad').value = tipoSugerido === 'mesa' ? 4 : 1;
+      document.getElementById('modal-agregar-mesa').style.display = 'flex';
+    }
+
+    async function confirmarAgregarMesa() {
+      const tipo = document.getElementById('nueva-tipo').value;
+      const etiqueta = document.getElementById('nueva-etiqueta').value.trim();
+      const capacidad = Number(document.getElementById('nueva-capacidad').value) || 4;
+      if (!etiqueta) return;
+
+      await apiPost('/puntos', { zona_id: zonaParaAgregar, tipo, etiqueta, capacidad });
+      document.getElementById('modal-agregar-mesa').style.display = 'none';
+      cargar();
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

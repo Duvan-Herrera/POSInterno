@@ -1,0 +1,62 @@
+function alternarMenu() {
+  document.querySelector('.nav').classList.toggle('menu-abierto');
+}
+
+fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
+  if (!user) return;
+  localStorage.setItem('duvly_ultimo_rol', user.rol);
+  if (user.rol === 'mesero') {
+    document.querySelectorAll('.nav a').forEach((a) => {
+      if (!['/', '/cuenta.html', '/facturas.html'].includes(a.getAttribute('href'))) a.remove();
+    });
+  }
+  if (user.rol === 'dueno') {
+    document.documentElement.dataset.tema = 'dueno';
+    document.querySelectorAll('.marca').forEach((e) => { e.textContent = 'Duvly · Panel del dueño'; });
+    if (!document.querySelector('link[href="/css/dueno.css"]')) {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/css/dueno.css';
+      document.head.appendChild(css);
+    }
+    document.querySelectorAll('.nav a').forEach((a) => {
+      if (a.id === 'volver') {
+        a.href = '/restaurantes.html';
+        a.textContent = 'Restaurantes';
+      } else if (['/', '/cuenta.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(a.getAttribute('href'))) {
+        a.remove();
+      }
+    });
+  }
+  const nav = document.querySelector('.nav');
+  if (nav) {
+    if (user.rol === 'dueno' && !nav.querySelector('a[href="/restaurantes.html"]')) {
+      const restaurantes = document.createElement('a');
+      restaurantes.href = '/restaurantes.html';
+      restaurantes.textContent = 'Reportes de restaurantes';
+      nav.prepend(restaurantes);
+    }
+    if (user.rol === 'dueno' && !nav.querySelector('a[href="/reporte-dueno.html"]')) {
+      const reportes = document.createElement('a'); reportes.href = '/reporte-dueno.html';
+      reportes.textContent = 'Reportes'; nav.appendChild(reportes);
+    }
+    const cuenta = document.createElement('a');
+    cuenta.href = '/mi-cuenta.html';
+    cuenta.textContent = 'Mi cuenta';
+    nav.appendChild(cuenta);
+    if (['dueno', 'administrador'].includes(user.rol)) {
+      const admin = document.createElement('a');
+      admin.href = '/usuarios.html';
+      admin.textContent = 'Usuarios';
+      nav.appendChild(admin);
+    }
+    const button = document.createElement('button');
+    button.className = 'nav-salir';
+    button.textContent = 'Salir';
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      localStorage.removeItem('duvly_ultimo_rol');
+      location.replace('/login.html');
+    });
+    nav.appendChild(button);
+  }
+}).catch(() => {});

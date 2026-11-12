@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Duvly POS · Iniciar sesión</title>
+  <style>
+    :root{color-scheme:light;--ocean:#334155;--turquoise:#53657b;--coral:#66788b;--ink:#263448}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:
+      radial-gradient(circle at 12% 16%,#e0e5eb 0,transparent 30%),
+      radial-gradient(circle at 86% 88%,#dfe5ec 0,transparent 32%),
+      linear-gradient(145deg,#eef1f5,#e5eaf0 54%,#f7f8fa);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(100%,420px);background:#ffffffed;border:1px solid #ffffff;border-radius:24px;padding:36px;box-shadow:0 28px 85px #1259682b,0 4px 14px #166c6d12;backdrop-filter:blur(12px)}
+    .brand{display:flex;align-items:center;justify-content:center;gap:13px;margin-bottom:8px}
+    .brand-icon{display:grid;place-items:center;width:55px;height:55px;border-radius:17px;background:linear-gradient(140deg,var(--ocean),#64748b);color:#fff;font-weight:850;font-size:31px;box-shadow:0 8px 20px #33415530}
+    h1{font-size:34px;letter-spacing:-1.4px;margin:0;color:var(--ocean)}
+    .tagline{text-align:center;color:#70858c;font-size:14px;margin:0 0 29px}
+    .bienvenida{font-weight:750;font-size:21px;margin:0 0 6px}
+    .subtitulo{color:#6e8289;font-size:14px;margin:0 0 24px;line-height:1.5}
+    label.campo{display:block;font-weight:650;font-size:14px;margin:16px 0 7px;color:#375762}
+    input[type=email],input[type=password],.login-clave input[type=text]{width:100%;padding:14px 15px;border:1px solid #cfdee1;border-radius:12px;font:inherit;background:#f9fcfc;color:var(--ink);outline:none;transition:border-color .2s,box-shadow .2s}
+    .login-clave{display:flex;align-items:stretch;gap:8px}
+    .login-clave input{flex:1;min-width:0}
+    .login-clave button{width:92px;min-width:92px;margin:0;padding:0 12px;background:#eef2f7;color:#354459;border:1px solid #cfdee1;box-shadow:none;font-size:14px}
+    input:focus{border-color:#71869d;box-shadow:0 0 0 4px #8aa3bd2b}
+    .recordar{display:flex;align-items:flex-start;gap:10px;margin:19px 0 5px;font-size:14px;color:#405f68;cursor:pointer}
+    .recordar input{accent-color:var(--turquoise);width:17px;height:17px;flex-shrink:0;margin:2px 0 0}
+    .ayuda{color:#7a8e95;font-size:12px;line-height:1.5;margin:5px 0 0}
+    button{width:100%;border:0;border-radius:12px;padding:15px;background:linear-gradient(110deg,var(--ocean),var(--turquoise));color:#fff;font:inherit;font-weight:750;cursor:pointer;margin-top:22px;box-shadow:0 9px 20px #33415530;transition:transform .15s,filter .15s}
+    button:hover{filter:brightness(1.07);transform:translateY(-1px)}button:disabled{opacity:.6;transform:none}
+    #error{color:#b23d36;min-height:20px;font-size:13px;margin:10px 0 0}
+    .pie{text-align:center;font-size:12px;color:#7f9399;margin-top:20px}
+    .pie span{color:var(--coral);font-weight:700}
+    @media(max-width:480px){main{padding:28px 23px;border-radius:20px}h1{font-size:31px}}
+    .recordar-correo{display:flex;gap:9px;align-items:center;font-size:13px;color:#617386;margin-top:14px;cursor:pointer}
+    .recordar-correo input{width:16px;height:16px;accent-color:#53657b}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><div class="brand-icon" aria-hidden="true">D</div><h1>Duvly POS</h1></div>
+    <p class="tagline">Acceso seguro a Duvly POS</p>
+    <h2 class="bienvenida">¡Bienvenido de nuevo!</h2>
+    <p class="subtitulo">Ingresa a tu espacio de trabajo para continuar.</p>
+    <form id="login">
+      <label class="campo" for="email">Correo electrónico</label>
+      <input id="email" name="username" type="email" autocomplete="username" placeholder="tu@restaurante.com" required maxlength="254">
+      <label class="campo" for="password">Contraseña</label>
+      <div class="login-clave"><input id="password" name="password" type="password" autocomplete="current-password" placeholder="Ingresa tu contraseña" required><button id="ver-password" type="button" aria-pressed="false">Ver</button></div>
+      <label class="recordar">
+        <input id="recordar" type="checkbox"> <span>Mantener mi sesión iniciada (30 días)</span>
+      </label>
+      <label class="recordar-correo"><input id="recordar-correo" type="checkbox"> Recordar mi correo en este dispositivo</label>
+      <p class="ayuda">Para guardar la <strong>contraseña</strong>, aceptá la opción «Guardar» del gestor de contraseñas de tu navegador cuando aparezca. Duvly no almacena tu contraseña en el navegador.</p>
+      <p id="error" role="alert"></p>
+      <button type="submit">Iniciar sesión →</button>
+    </form>
+    <div class="pie">Acceso protegido · Hecho para tu negocio <span>♥</span></div>
+  </main>
+  <script>
+    document.querySelector('#ver-password').addEventListener('click', () => {
+      const campo = document.querySelector('#password');
+      const visible = campo.type === 'password';
+      campo.type = visible ? 'text' : 'password';
+      document.querySelector('#ver-password').textContent = visible ? 'Ocultar' : 'Ver';
+      document.querySelector('#ver-password').setAttribute('aria-pressed', String(visible));
+    });
+    const correoGuardado = localStorage.getItem('duvly_correo_recordado');
+    if (correoGuardado) { document.querySelector('#email').value = correoGuardado; document.querySelector('#recordar-correo').checked = true; }
+    document.querySelector('#login').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = document.querySelector('#login button[type=submit]');
+      button.disabled = true;
+      document.querySelector('#error').textContent = '';
+      try {
+        const res = await fetch('/api/auth/login', { method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({email: document.querySelector('#email').value, password:document.querySelector('#password').value,
+            recordar:document.querySelector('#recordar').checked}) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo ingresar');
+        localStorage.setItem('duvly_ultimo_rol', data.rol);
+        if (document.querySelector('#recordar-correo').checked) localStorage.setItem('duvly_correo_recordado', document.querySelector('#email').value.trim());
+        else localStorage.removeItem('duvly_correo_recordado');
+        location.replace(data.password_temporal ? '/mi-cuenta.html' : data.rol === 'dueno' ? '/restaurantes.html' : '/');
+      } catch (error) { document.querySelector('#error').textContent = error.message; }
+      finally { button.disabled = false; }
+    });
+  </script>
+</body>
+</html>

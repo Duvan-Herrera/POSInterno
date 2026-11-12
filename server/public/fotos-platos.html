@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <script>if(localStorage.getItem('duvly_ultimo_rol')==='dueno')document.documentElement.dataset.tema='dueno';</script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duvly POS · Fotos del menú</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <style>
+    .fotos-contenedor{max-width:1100px;margin:30px auto;padding:0 18px;color:#253347}
+    .fotos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;margin-top:24px}
+    .foto-card{background:#fff;border:1px solid #dae1e8;border-radius:18px;padding:16px;box-shadow:0 6px 18px #2233440a}
+    .foto-card img{width:100%;height:155px;object-fit:cover;border-radius:12px;background:#f0f3f6}
+    .foto-card h3{font-size:18px;margin:12px 0 5px}
+    .foto-card small{display:block;color:#667589;margin-bottom:12px}
+    .foto-card input{max-width:100%;margin:8px 0}
+    .foto-card button{margin:4px 6px 4px 0;cursor:pointer}
+    .fotos-mensaje{padding:12px;border-radius:9px;background:#edf3fa;margin-top:15px}
+  </style>
+</head>
+<body>
+  <header class="nav"><span class="marca">Duvly POS</span><a href="/">Mesas</a><a href="/reportes.html">Reportes</a></header>
+  <main class="fotos-contenedor">
+    <h1>Fotos de los platos</h1>
+    <p>Agrega fotos del menú desde tu celular o computadora. Cada restaurante guarda las suyas por separado.</p>
+    <div id="estado" class="fotos-mensaje">Cargando menú...</div>
+    <div id="fotos-grid" class="fotos-grid"></div>
+  </main>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script><script src="/js/dialogos.js"></script>
+  <script>
+    const estado = document.getElementById('estado');
+    async function iniciar() {
+      try {
+        const [sesion, respuesta] = await Promise.all([fetch('/api/auth/me'), fetch('/api/platos')]);
+        if (!sesion.ok || !respuesta.ok) throw new Error('No se pudo consultar el menú');
+        const usuario = await sesion.json();
+        if (!['administrador','dueno'].includes(usuario.rol)) { location.replace('/'); return; }
+        const platos = await respuesta.json();
+        estado.textContent = `Restaurante: ${window.DUVLY_RESTAURANTE?.nombre || 'Duvly POS'} · ${platos.length} platos`;
+        const grid = document.getElementById('fotos-grid');
+        grid.replaceChildren();
+        platos.forEach((plato) => {
+          const card = document.createElement('article'); card.className = 'foto-card';
+          const img = document.createElement('img'); img.alt = `Foto de ${plato.nombre}`;
+          img.src = plato.imagen || '/images/imagen-no-disponible.png';
+          img.onerror = () => { img.onerror = null; img.removeAttribute('src'); img.alt = 'Sin fotografía'; };
+          const titulo = document.createElement('h3'); titulo.textContent = plato.nombre;
+          const categoria = document.createElement('small'); categoria.textContent = plato.categoria_nombre;
+          const archivo = document.createElement('input'); archivo.type = 'file'; archivo.accept = 'image/jpeg,image/png,image/webp';
+          archivo.setAttribute('aria-label', `Seleccionar foto de ${plato.nombre}`);
+          const subir = document.createElement('button'); subir.className = 'boton pequeno'; subir.textContent = 'Subir foto';
+          const quitar = document.createElement('button'); quitar.className = 'boton secundario pequeno'; quitar.textContent = 'Quitar';
+          const mensaje = document.createElement('small'); mensaje.setAttribute('aria-live', 'polite');
+          subir.onclick = async () => {
+            const foto = archivo.files?.[0];
+            if (!foto) { mensaje.textContent = 'Elegí una foto primero.'; return; }
+            if (!['image/jpeg','image/png','image/webp'].includes(foto.type) || foto.size > 3 * 1024 * 1024) {
+              mensaje.textContent = 'Usa JPG, PNG o WebP de máximo 3 MB.'; return;
+            }
+            subir.disabled = true; mensaje.textContent = 'Subiendo...';
+            try {
+              const resp = await fetch(`/api/platos/${plato.id}/foto`, { method: 'POST', headers: { 'Content-Type': foto.type }, body: foto });
+              const resultado = await resp.json();
+              if (!resp.ok) throw new Error(resultado.error || 'No se pudo guardar la foto');
+              img.src = resultado.imagen; mensaje.textContent = 'Foto guardada correctamente.';
+            } catch (e) { mensaje.textContent = e.message; }
+            finally { subir.disabled = false; }
+          };
+          quitar.onclick = async () => {
+            if (!await confirmarAccion(`¿Quitar la foto de ${plato.nombre}?`)) return;
+            const resp = await fetch(`/api/platos/${plato.id}/foto`, { method: 'DELETE' });
+            if (!resp.ok) { mensaje.textContent = 'No se pudo quitar la foto.'; return; }
+            img.removeAttribute('src'); mensaje.textContent = 'Foto retirada del menú.';
+          };
+          card.append(img,titulo,categoria,archivo,subir,quitar,mensaje); grid.append(card);
+        });
+      } catch(e) { estado.textContent = e.message; }
+    }
+    iniciar();
+  </script>
+</body>
+</html>

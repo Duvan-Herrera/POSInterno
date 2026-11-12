@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuenta · Rancho del Marisco</title>
+<link rel="stylesheet" href="/css/estilo.css">
+<style>
+  .layout-pedido { display:flex; gap:16px; align-items:flex-start; }
+  .sidebar-categorias { width:170px; flex-shrink:0; display:flex; flex-direction:column; gap:6px; }
+  .cat-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; cursor:pointer; font-size:14px; border:2px solid transparent; }
+  .cat-item.activo { background:#4a3324; color:#fff; }
+  .cat-emoji { font-size:18px; }
+  .grid-platos { flex:1; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; }
+  .plato-card { background:#fffaf0; border:2px solid #d9c49c; border-radius:10px; overflow:hidden; cursor:pointer; }
+  .plato-img { height:80px; display:flex; align-items:center; justify-content:center; font-size:32px; background:#f1e2c2; }
+  .plato-img img { width:100%; height:100%; object-fit:cover; }
+  .plato-info { padding:10px; }
+  .plato-nombre { font-size:13px; font-weight:600; margin-bottom:4px; line-height:1.3; }
+  .plato-precio { font-size:13px; color:#c1522e; font-weight:700; }
+  .tamanos-mini { display:flex; gap:4px; margin-top:4px; }
+  .tamanos-mini button { flex:1; font-size:11px; padding:5px 2px; border:2px solid #d9c49c; border-radius:6px; background:#fff; cursor:pointer; }
+  .stepper-fila { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:8px; }
+  .stepper-btn { width:26px; height:26px; border-radius:6px; border:2px solid #d9c49c; background:#fff; font-size:15px; font-weight:700; color:#4a3324; cursor:pointer; line-height:1; }
+  .stepper-valor { font-size:14px; font-weight:700; min-width:18px; text-align:center; }
+  .boton-agregar-plato { width:100%; margin-top:8px; padding:7px; font-size:12px; border:none; border-radius:6px; background:#4a3324; color:#fff; cursor:pointer; }
+  .fila-pedido {
+    display:flex; flex-direction:column; gap:8px;
+    background:#fffaf0; border:2px solid #d9c49c; border-radius:10px;
+    padding:12px 14px; margin-bottom:10px;
+  }
+  .fila-pedido .fila-pedido-arriba { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .fila-pedido .fila-pedido-acciones { display:flex; gap:6px; }
+  .fila-pedido .fila-pedido-acciones button { flex:1; }
+  .recibo { font-family:'Courier New', monospace; background:#fffaf0; border:2px solid #d9c49c; border-radius:10px; padding:20px; max-width:340px; margin:0 auto; }
+  .recibo h2 { text-align:center; margin:0 0 4px; font-family:inherit; }
+  .recibo .centrado { text-align:center; }
+  .recibo hr { border:none; border-top:1px dashed #b4a37c; margin:12px 0; }
+  .recibo .linea-item { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:4px; gap:8px; }
+  .layout-principal { display:flex; gap:20px; align-items:flex-start; }
+  .col-izquierda { flex:1; min-width:0; }
+  .col-derecha {
+    width:340px; flex-shrink:0;
+    position:sticky; top:16px;
+    max-height:calc(100vh - 32px); overflow-y:auto;
+    background:#fdf7ea; border:2px solid #e6dcc3; border-radius:12px; padding:14px;
+  }
+  @media (max-width: 900px) {
+    .layout-principal { flex-direction:column; }
+    .col-derecha { width:100%; position:static; max-height:none; }
+  }
+  @media (max-width: 700px) {
+    .layout-pedido { flex-direction:column; }
+    .sidebar-categorias { width:100%; flex-direction:row; flex-wrap:wrap; overflow-x:visible; }
+    .cat-item { white-space:nowrap; padding:8px 10px; font-size:13px; }
+    .grid-platos { width:100%; }
+  }
+</style>
+</head>
+<body>
+  <div class="barra-superior">
+    <span class="marca">Rancho del Marisco</span>
+    <button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav">
+      <a href="/">Mesas</a>
+      <a href="/facturas.html">Facturas</a>
+      <a href="/inventario.html">Inventario</a>
+      <a href="/informe-inventario.html">Informe Inventario</a>
+      <a href="/reportes.html">Reportes</a>
+    </nav>
+  </div>
+
+  <div class="contenido">
+    <a href="/" onclick="return volverMesas(event)" style="font-size:13px; color:#7a6650;">&larr; volver al mapa de mesas</a>
+    <h2 id="titulo-cuenta" style="margin-top:8px;"></h2>
+
+    <div class="layout-principal">
+      <div class="col-izquierda">
+        <div class="seccion-titulo">Personas en la mesa</div>
+        <div style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="nombre-persona" placeholder="Nombre (ej. Juan)" style="width:160px;" onkeydown="if(event.key==='Enter') agregarPersona()">
+          <button class="boton secundario pequeno" onclick="agregarPersona()">Agregar persona</button>
+          <span style="font-size:14px; color:#7a6650;">Viendo / agregando a:</span>
+          <select id="select-subcuenta" onchange="cambiarFiltroPersona()"></select>
+        </div>
+
+        <div class="seccion-titulo">Agregar al pedido</div>
+        <div class="layout-pedido">
+          <div class="sidebar-categorias" id="sidebar-categorias"></div>
+          <div class="grid-platos" id="grid-platos"></div>
+        </div>
+      </div>
+
+      <div class="col-derecha">
+        <div class="seccion-titulo" style="margin-top:0;">Pedido actual</div>
+        <div id="lista-items"></div>
+
+        <div class="fila" style="margin-top:16px; background:#f1e8d4;">
+          <span id="etiqueta-saldo">Saldo pendiente</span>
+          <span class="total-grande" id="saldo-pendiente">₡0</span>
+        </div>
+
+        <div style="margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+          <button class="boton" onclick="abrirModalPago()">Cobrar seleccionados</button>
+          <button class="boton secundario" onclick="seleccionarTodosPendientes()">Seleccionar todo lo pendiente</button>
+          <button class="boton secundario" onclick="verPrefactura()">Ver prefactura</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-prefactura" class="modal-fondo" style="display:none;">
+    <div class="modal" style="width:380px;">
+      <div id="contenido-prefactura"></div>
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button class="boton" onclick="document.getElementById('modal-prefactura').style.display='none'; abrirModalPago();">Proceder a cobrar</button>
+        <button class="boton secundario" onclick="document.getElementById('modal-prefactura').style.display='none'">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-pago" class="modal-fondo" style="display:none;">
+    <div class="modal">
+      <h3 style="margin-top:0;">Cobrar</h3>
+      <p style="font-size:13px; color:#7a6650;">Total a cobrar: <strong id="modal-total">₡0</strong></p>
+      <p style="font-size:12px; color:#a5947a;">Si divides el pago en varios métodos, el "monto de este método" es lo que cubre cada uno — deben sumar el total exacto.</p>
+      <div id="filas-metodos"></div>
+      <button class="boton secundario pequeno" onclick="agregarFilaMetodo()" style="margin:10px 0;">+ Agregar otro método</button>
+      <p id="modal-restante" style="font-size:13px;"></p>
+      <p id="modal-error" style="font-size:13px; color:#a32d2d;"></p>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="boton" onclick="confirmarPago()">Confirmar cobro</button>
+        <button class="boton secundario" onclick="cerrarModalPago()">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/nav.js"></script>
+  <script src="/js/dialogos.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const cuentaId = params.get('id');
+    let categorias = [];
+    let platos = [];
+    let categoriaActiva = null;
+    let filtroPersona = 'todos'; // 'todos' | '' (general) | id numérico de una persona
+    let cuentaActual = null;
+
+    let salidaProcesada = false;
+    async function volverMesas(event) {
+      event.preventDefault();
+      salidaProcesada = true;
+      try {
+        await fetch(`/api/cuentas/${cuentaId}/cerrar-vacia`, { method: 'POST' });
+      } finally {
+        window.location.href = '/';
+      }
+      return false;
+    }
+    // También cubre atrás del navegador o cerrar la pestaña. El servidor
+    // comprueba dentro de una transacción que no existan platos ni pagos.
+    window.addEventListener('pagehide', () => {
+      if (!salidaProcesada && cuentaId) {
+        fetch(`/api/cuentas/${cuentaId}/cerrar-vacia`, {
+          method: 'POST', keepalive: true,
+        }).catch(() => {});
+      }
+    });
+
+    function actualizarSaldoMostrado(cuenta) {
+      const pendientes = cuenta.items.filter((i) => i.estado === 'pendiente');
+      let saldo;
+      let etiqueta;
+
+      if (filtroPersona === 'todos') {
+        saldo = cuenta.saldoPendiente;
+        etiqueta = 'Saldo pendiente de la mesa';
+      } else if (filtroPersona === '') {
+        saldo = pendientes
+          .filter((i) => !i.subcuenta_id)
+          .reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
+        etiqueta = 'Saldo pendiente (sin asignar)';
+      } else {
+        const persona = cuenta.subcuentas.find((s) => s.id === filtroPersona);
+        saldo = pendientes
+          .filter((i) => i.subcuenta_id === filtroPersona)
+          .reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
+        etiqueta = `Saldo pendiente de ${persona ? persona.nombre : 'esta persona'}`;
+      }
+
+      document.getElementById('etiqueta-saldo').textContent = etiqueta;
+      document.getElementById('saldo-pendiente').textContent = `₡${formatoMoneda(saldo)}`;
+    }
+
+    async function cargar() {
+      // Guarda qué items estaban seleccionados antes de recargar, para no perder
+      // la selección al ajustar un precio, quitar un item, etc.
+      const seleccionadosAntes = Array.from(
+        document.querySelectorAll('.chk-item:checked')
+      ).map((c) => Number(c.value));
+
+      const [cuenta, listaCategorias, listaPlatos] = await Promise.all([
+        apiGet(`/cuentas/${cuentaId}`),
+        apiGet('/categorias'),
+        apiGet('/platos'),
+      ]);
+      categorias = listaCategorias;
+      platos = listaPlatos;
+      cuentaActual = cuenta;
+      if (!categoriaActiva) categoriaActiva = categorias[0]?.id;
+
+      document.getElementById('titulo-cuenta').textContent =
+        cuenta.puntos.map((p) => p.etiqueta).join(' + ');
+
+      // Se quedan en la lista las personas que aún deben algo, y también las recién
+      // creadas que todavía no tienen ningún plato (para poder empezar a agregarles).
+      // Solo desaparece quien ya tuvo platos y los pagó todos.
+      const personasActivas = cuenta.subcuentas.filter((s) => {
+        const itemsPersona = cuenta.items.filter((i) => i.subcuenta_id === s.id);
+        const tienePendientes = itemsPersona.some((i) => i.estado === 'pendiente');
+        const nuncaTuvoItems = itemsPersona.length === 0;
+        return tienePendientes || nuncaTuvoItems;
+      });
+
+      // Si la persona que tenías seleccionada ya no debe nada, volvemos a "Todos"
+      if (
+        typeof filtroPersona === 'number' &&
+        !personasActivas.some((p) => p.id === filtroPersona)
+      ) {
+        filtroPersona = 'todos';
+      }
+
+      const selectSubcuenta = document.getElementById('select-subcuenta');
+      selectSubcuenta.innerHTML =
+        '<option value="todos">Todos (ver toda la mesa)</option>' +
+        '<option value="">General (sin asignar)</option>' +
+        personasActivas.map((s) => `<option value="${s.id}">${s.nombre}</option>`).join('');
+      selectSubcuenta.value = String(filtroPersona);
+
+      renderizarChips();
+      renderizarPlatos();
+      renderizarItems(cuenta, personasActivas);
+      actualizarSaldoMostrado(cuenta);
+
+      // Vuelve a marcar los que ya estaban seleccionados (si el item sigue pendiente)
+      document.querySelectorAll('.chk-item').forEach((chk) => {
+        if (seleccionadosAntes.includes(Number(chk.value))) chk.checked = true;
+      });
+    }
+
+    function cambiarFiltroPersona() {
+      const valor = document.getElementById('select-subcuenta').value;
+      filtroPersona = valor === 'todos' || valor === '' ? valor : Number(valor);
+      const personasActivas = cuentaActual.subcuentas.filter((s) => {
+        const itemsPersona = cuentaActual.items.filter((i) => i.subcuenta_id === s.id);
+        const tienePendientes = itemsPersona.some((i) => i.estado === 'pendiente');
+        const nuncaTuvoItems = itemsPersona.length === 0;
+        return tienePendientes || nuncaTuvoItems;
+      });
+      renderizarItems(cuentaActual, personasActivas);
+      actualizarSaldoMostrado(cuentaActual);
+    }
+
+    const EMOJI_CATEGORIA = {
+      Bocas: '🍤', Casados: '🍛', Mariscos: '🐟', Arroces: '🍚', Pastas: '🍝',
+      Pollo: '🍗', Camarones: '🦐', Carnes: '🥩', Sopas: '🍲', Tacos: '🌮',
+      Ceviche: '🍋', Batidos: '🥤', Extras: '➕',
+    };
+
+    function renderizarChips() {
+      const contenedor = document.getElementById('sidebar-categorias');
+      contenedor.innerHTML = categorias
+        .map(
+          (c) => `
+          <div class="cat-item ${c.id === categoriaActiva ? 'activo' : ''}" onclick="cambiarCategoria(${c.id})">
+            <span class="cat-emoji">${EMOJI_CATEGORIA[c.nombre] || '🍽️'}</span>
+            <span>${c.nombre}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    function cambiarCategoria(id) {
+      categoriaActiva = id;
+      renderizarChips();
+      renderizarPlatos();
+    }
+
+    function imagenPlato(plato) {
+      const emoji = EMOJI_CATEGORIA[plato.categoria_nombre] || '🍽️';
+      const urlRemota = typeof plato.imagen === 'string' &&
+        /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/platos\/[a-z0-9/._-]+$/i.test(plato.imagen)
+        ? plato.imagen : '';
+      // Las fotos WebP pueden venir incluidas con la aplicación, sin usar Storage.
+      // Si no existe la foto del producto, se muestra su icono de categoría.
+      const url = urlRemota || (/^\d+$/.test(String(plato.id)) ? `/images/platos/${plato.id}.webp` : '');
+      return `
+        <div class="plato-img">
+          <span>${emoji}</span>
+          ${url ? `<img src="${url}" alt=""
+               onerror="this.remove()"
+               onload="this.previousElementSibling.remove()">` : ''}
+        </div>`;
+    }
+
+    function renderizarPlatos() {
+      const contenedor = document.getElementById('grid-platos');
+      const platosCategoria = platos.filter((p) => p.categoria_id === categoriaActiva);
+
+      contenedor.innerHTML = platosCategoria
+        .map((plato) => {
+          if (cantidadesPorPlato[plato.id] === undefined) cantidadesPorPlato[plato.id] = 1;
+
+          if (plato.precios.length === 1) {
+            const precio = plato.precios[0];
+            return `
+              <div class="plato-card">
+                ${imagenPlato(plato)}
+                <div class="plato-info">
+                  <div class="plato-nombre">${plato.nombre}</div>
+                  <div class="plato-precio">₡${formatoMoneda(precio.precio)}</div>
+                  <div class="stepper-fila">
+                    <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, -1)">−</button>
+                    <span class="stepper-valor" id="cant-${plato.id}">${cantidadesPorPlato[plato.id]}</span>
+                    <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, 1)">+</button>
+                  </div>
+                  <button class="boton-agregar-plato" onclick="agregarConCantidad(${precio.id}, ${plato.id})">Agregar a la cuenta</button>
+                </div>
+              </div>`;
+          }
+          return `
+            <div class="plato-card">
+              ${imagenPlato(plato)}
+              <div class="plato-info">
+                <div class="plato-nombre">${plato.nombre}</div>
+                <div class="stepper-fila">
+                  <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, -1)">−</button>
+                  <span class="stepper-valor" id="cant-${plato.id}">${cantidadesPorPlato[plato.id]}</span>
+                  <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, 1)">+</button>
+                </div>
+                <div class="tamanos-mini">
+                  ${plato.precios
+                    .map(
+                      (precio) =>
+                        `<button onclick="agregarConCantidad(${precio.id}, ${plato.id})">${precio.tamano}<br>₡${formatoMoneda(precio.precio)}</button>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+            </div>`;
+        })
+        .join('') || '<p style="color:#a5947a;">No hay platos en esta categoría.</p>';
+    }
+
+    const cantidadesPorPlato = {};
+
+    function cambiarCantidad(platoId, delta) {
+      const actual = cantidadesPorPlato[platoId] || 1;
+      const nuevo = Math.max(1, actual + delta);
+      cantidadesPorPlato[platoId] = nuevo;
+      document.getElementById(`cant-${platoId}`).textContent = nuevo;
+    }
+
+    async function agregarConCantidad(precioPlatoId, platoId) {
+      const cantidad = cantidadesPorPlato[platoId] || 1;
+
+      const plato = platos.find((p) => p.id === platoId);
+      const precio = plato?.precios.find((pr) => pr.id === precioPlatoId);
+      const etiquetaTamano = precio && precio.tamano !== 'único' ? ` (${precio.tamano})` : '';
+      const nombreCompleto = plato ? `${plato.nombre}${etiquetaTamano}` : 'este plato';
+
+      const confirmado = await confirmarAccion(
+        `¿Seguro que quieres agregar ${cantidad} ${nombreCompleto}?`,
+        'Sí, agregar'
+      );
+      if (!confirmado) return;
+
+      const subcuenta_id =
+        filtroPersona === 'todos' || filtroPersona === '' ? null : filtroPersona;
+
+      await apiPost(`/cuentas/${cuentaId}/items`, {
+        precio_plato_id: precioPlatoId,
+        cantidad,
+        subcuenta_id,
+      });
+
+      cantidadesPorPlato[platoId] = 1;
+      cargar();
+    }
+
+    function nombreItem(item) {
+      return item.tamano ? `${item.plato_nombre} (${item.tamano})` : item.plato_nombre;
+    }
+
+    function filaItem(item, mostrarCheckbox = true) {
+      return `
+        <div class="fila-pedido">
+          <div class="fila-pedido-arriba">
+            <div class="checkbox-item">
+              ${
+                mostrarCheckbox && item.estado === 'pendiente'
+                  ? `<input type="checkbox" class="chk-item" value="${item.id}">`
+                  : ''
+              }
+              <div>
+                <div>${item.cantidad} × ${nombreItem(item)}</div>
+                <span class="pill ${item.estado}">${item.estado}</span>
+              </div>
+            </div>
+            <div style="font-weight:600; white-space:nowrap;">₡${formatoMoneda(item.precio_unitario * item.cantidad)}</div>
+          </div>
+          ${
+            item.estado === 'pendiente'
+              ? `<div class="fila-pedido-acciones">
+                   <button class="boton secundario diminuto" onclick="ajustarPrecio(${item.id}, ${item.precio_unitario})">Ajustar precio</button>
+                   <button class="boton peligro diminuto" onclick="quitarItem(${item.id})">Quitar</button>
+                 </div>`
+              : ''
+          }
+        </div>`;
+    }
+
+    function renderizarItems(cuenta, personasActivas) {
+      const lista = document.getElementById('lista-items');
+      const pendientes = cuenta.items.filter((i) => i.estado === 'pendiente');
+
+      if (pendientes.length === 0) {
+        lista.innerHTML = '<p style="color:#a5947a;">No hay items pendientes.</p>';
+        return;
+      }
+
+      let html = '';
+
+      if (filtroPersona === 'todos') {
+        for (const persona of personasActivas) {
+          const itemsPersona = pendientes.filter((i) => i.subcuenta_id === persona.id);
+          if (itemsPersona.length === 0) continue;
+          const subtotal = itemsPersona.reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
+          html += `<div style="font-size:14px; font-weight:700; margin:14px 0 6px; color:#4a3324;">${persona.nombre} · ₡${formatoMoneda(subtotal)}</div>`;
+          html += itemsPersona.map((i) => filaItem(i)).join('');
+        }
+        const itemsGenerales = pendientes.filter((i) => !i.subcuenta_id);
+        if (itemsGenerales.length > 0) {
+          html += `<div style="font-size:14px; font-weight:700; margin:14px 0 6px; color:#4a3324;">General</div>`;
+          html += itemsGenerales.map((i) => filaItem(i)).join('');
+        }
+      } else if (filtroPersona === '') {
+        html += pendientes.filter((i) => !i.subcuenta_id).map((i) => filaItem(i)).join('');
+      } else {
+        html += pendientes.filter((i) => i.subcuenta_id === filtroPersona).map((i) => filaItem(i)).join('');
+      }
+
+      lista.innerHTML = html || '<p style="color:#a5947a;">No hay items pendientes para esta selección.</p>';
+    }
+
+    async function agregarPersona() {
+      const nombre = document.getElementById('nombre-persona').value.trim();
+      if (!nombre) return;
+      await apiPost(`/cuentas/${cuentaId}/subcuentas`, { nombre });
+      document.getElementById('nombre-persona').value = '';
+      cargar();
+    }
+
+    async function ajustarPrecio(itemId, precioActual) {
+      const nuevo = await pedirTexto('Nuevo precio para este item:', precioActual);
+      if (!nuevo) return;
+      const confirmado = await confirmarAccion(
+        `¿Estás seguro de cambiar el precio de ₡${formatoMoneda(precioActual)} a ₡${formatoMoneda(Number(nuevo))}?`,
+        'Sí, cambiar'
+      );
+      if (!confirmado) return;
+      await apiPut(`/items/${itemId}/precio`, { precio_nuevo: Number(nuevo), motivo: 'Ajuste manual' });
+      cargar();
+    }
+
+    async function quitarItem(itemId) {
+      const confirmado = await confirmarAccion('¿Quitar este plato de la cuenta? El cliente ya no lo quiere.', 'Sí, quitar');
+      if (!confirmado) return;
+      await apiDelete(`/items/${itemId}`);
+      await cargar();
+      if (document.getElementById('modal-prefactura').style.display === 'flex') {
+        verPrefactura();
+      }
+    }
+
+    function filaPrefactura(item) {
+      return `
+        <div class="linea-item">
+          <span>${item.cantidad} × ${nombreItem(item)}</span>
+          <span>₡${formatoMoneda(item.precio_unitario * item.cantidad)}</span>
+        </div>
+        <div style="text-align:right; margin-bottom:8px;">
+          <button class="boton peligro diminuto" onclick="quitarItem(${item.id})">Quitar</button>
+        </div>`;
+    }
+
+    function verPrefactura() {
+      const pendientes = cuentaActual.items.filter((i) => i.estado === 'pendiente');
+
+      let filas = '';
+      if (filtroPersona === 'todos') {
+        filas = pendientes.map((i) => filaPrefactura(i)).join('');
+      } else if (filtroPersona === '') {
+        filas = pendientes.filter((i) => !i.subcuenta_id).map((i) => filaPrefactura(i)).join('');
+      } else {
+        filas = pendientes.filter((i) => i.subcuenta_id === filtroPersona).map((i) => filaPrefactura(i)).join('');
+      }
+
+      const totalMostrado = document.getElementById('saldo-pendiente').textContent;
+      const etiquetaMostrada = document.getElementById('etiqueta-saldo').textContent;
+
+      document.getElementById('contenido-prefactura').innerHTML = `
+        <div class="recibo">
+          <h2>${window.DUVLY_RESTAURANTE?.nombre || 'Rancho del Marisco'}</h2>
+          <p class="centrado" style="color:#c1522e; font-weight:700;">PREFACTURA — no es un documento de cobro</p>
+          <hr>
+          <p>${cuentaActual.puntos.map((p) => p.etiqueta).join(' + ')}</p>
+          <hr>
+          ${filas || '<p style="color:#a5947a;">No hay items pendientes para esta selección.</p>'}
+          <hr>
+          <div class="linea-item" style="font-weight:700; font-size:16px;"><span>${etiquetaMostrada}</span><span>${totalMostrado}</span></div>
+        </div>`;
+
+      document.getElementById('modal-prefactura').style.display = 'flex';
+    }
+
+    let totalACobrar = 0;
+
+    function seleccionarTodosPendientes() {
+      document.querySelectorAll('.chk-item').forEach((c) => (c.checked = true));
+    }
+
+    function abrirModalPago() {
+      const seleccionados = Array.from(document.querySelectorAll('.chk-item:checked'));
+      if (seleccionados.length === 0) {
+        avisar('Selecciona al menos un item para cobrar.');
+        return;
+      }
+
+      totalACobrar = 0;
+      apiGet(`/cuentas/${cuentaId}`).then((cuenta) => {
+        const idsSeleccionados = seleccionados.map((c) => Number(c.value));
+        totalACobrar = cuenta.items
+          .filter((i) => idsSeleccionados.includes(i.id))
+          .reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
+
+        document.getElementById('modal-total').textContent = `₡${formatoMoneda(totalACobrar)}`;
+        document.getElementById('filas-metodos').innerHTML = '';
+        document.getElementById('modal-error').textContent = '';
+        agregarFilaMetodo(totalACobrar);
+        actualizarRestante();
+        document.getElementById('modal-pago').style.display = 'flex';
+      });
+    }
+
+    function cerrarModalPago() {
+      document.getElementById('modal-pago').style.display = 'none';
+    }
+
+    function agregarFilaMetodo(montoSugerido) {
+      const contenedor = document.getElementById('filas-metodos');
+      const bloque = document.createElement('div');
+      bloque.className = 'metodo-bloque';
+      bloque.style.cssText = 'margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #e6dcc3;';
+      bloque.innerHTML = `
+        <div style="display:flex; gap:6px; align-items:center;">
+          <select class="metodo-select" onchange="alternarCampoRecibido(this)">
+            <option value="efectivo">Efectivo</option>
+            <option value="tarjeta">Tarjeta</option>
+            <option value="sinpe">Sinpe Móvil</option>
+          </select>
+          <div style="display:flex; flex-direction:column;">
+            <label style="font-size:11px; color:#7a6650;">Monto de este método</label>
+            <input type="number" class="monto-input" style="width:100px;" value="${montoSugerido || ''}">
+          </div>
+          <button class="boton secundario pequeno" onclick="this.closest('.metodo-bloque').remove(); actualizarRestante(); actualizarVisibilidadCambio();">Quitar</button>
+        </div>
+        <div class="fila-recibido" style="margin-top:8px; display:none; align-items:center; gap:8px;">
+          <label style="font-size:13px; color:#7a6650;">Cliente paga con (para el vuelto)</label>
+          <input type="number" class="recibido-input" style="width:110px;" placeholder="₡">
+          <span class="texto-cambio" style="font-size:20px; font-weight:700; color:#3b6d11;"></span>
+        </div>
+      `;
+      contenedor.appendChild(bloque);
+      bloque.querySelector('.monto-input').addEventListener('input', () => {
+        actualizarRestante();
+        recalcularCambio(bloque);
+      });
+      bloque.querySelector('.recibido-input').addEventListener('input', () => recalcularCambio(bloque));
+      actualizarRestante();
+      actualizarVisibilidadCambio();
+    }
+
+    // El campo "paga con / cambio" solo tiene sentido cuando hay UN solo método
+    // de pago (efectivo). Si se dividió el cobro en varios métodos, se oculta
+    // para no confundir el monto de cada método con el vuelto.
+    function actualizarVisibilidadCambio() {
+      const bloques = document.querySelectorAll('#filas-metodos .metodo-bloque');
+      bloques.forEach((bloque) => {
+        const metodo = bloque.querySelector('.metodo-select').value;
+        const filaRecibido = bloque.querySelector('.fila-recibido');
+        const mostrar = bloques.length === 1 && metodo === 'efectivo';
+        filaRecibido.style.display = mostrar ? 'flex' : 'none';
+        if (!mostrar) {
+          bloque.querySelector('.recibido-input').value = '';
+          bloque.querySelector('.texto-cambio').textContent = '';
+        }
+      });
+    }
+
+    function alternarCampoRecibido(select) {
+      actualizarVisibilidadCambio();
+    }
+
+    function recalcularCambio(bloque) {
+      const monto = Number(bloque.querySelector('.monto-input').value) || 0;
+      const recibido = Number(bloque.querySelector('.recibido-input').value) || 0;
+      const span = bloque.querySelector('.texto-cambio');
+
+      if (!recibido) {
+        span.textContent = '';
+        return;
+      }
+      const cambio = recibido - monto;
+      if (cambio > 0) {
+        span.style.color = '#3b6d11';
+        span.textContent = `Cambio: ₡${formatoMoneda(cambio)}`;
+      } else if (cambio < 0) {
+        span.style.color = '#a32d2d';
+        span.textContent = `Falta ₡${formatoMoneda(-cambio)}`;
+      } else {
+        span.style.color = '#3b6d11';
+        span.textContent = 'Exacto, sin cambio.';
+      }
+    }
+
+    function actualizarRestante() {
+      const montos = Array.from(document.querySelectorAll('.monto-input')).map(
+        (i) => Number(i.value) || 0
+      );
+      const suma = montos.reduce((a, b) => a + b, 0);
+      const restante = totalACobrar - suma;
+      const texto = document.getElementById('modal-restante');
+      if (Math.abs(restante) < 0.5) {
+        texto.style.color = '#3b6d11';
+        texto.textContent = 'Los montos cuadran con el total.';
+      } else if (restante > 0) {
+        texto.style.color = '#7a6650';
+        texto.textContent = `Falta por asignar: ₡${formatoMoneda(restante)}`;
+      } else {
+        texto.style.color = '#a32d2d';
+        texto.textContent = `Te pasaste por: ₡${formatoMoneda(-restante)}`;
+      }
+    }
+
+    async function confirmarPago() {
+      const bloques = document.querySelectorAll('#filas-metodos .metodo-bloque');
+      const metodos = Array.from(bloques).map((bloque) => ({
+        metodo_pago: bloque.querySelector('.metodo-select').value,
+        monto: Number(bloque.querySelector('.monto-input').value) || 0,
+      }));
+
+      const suma = metodos.reduce((a, m) => a + m.monto, 0);
+      if (Math.abs(suma - totalACobrar) > 0.5) {
+        document.getElementById('modal-error').textContent =
+          'Los montos ingresados no cuadran con el total. Revisa antes de confirmar.';
+        return;
+      }
+
+      const seleccionados = Array.from(document.querySelectorAll('.chk-item:checked')).map((c) =>
+        Number(c.value)
+      );
+
+      // Si la respuesta se pierde, reintentamos el MISMO cobro y no creamos
+      // una segunda factura. La operación sigue identificada tras recargar.
+      const pendienteKey = `duvly-pago-pendiente-${cuentaId}`;
+      const firma = JSON.stringify({
+        items: [...seleccionados].sort((a, b) => a - b),
+        metodos: [...metodos].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+      });
+      let pendiente;
+      try { pendiente = JSON.parse(sessionStorage.getItem(pendienteKey) || 'null'); } catch {}
+      if (!pendiente || pendiente.firma !== firma) {
+        pendiente = { firma, id: crypto.randomUUID() };
+        sessionStorage.setItem(pendienteKey, JSON.stringify(pendiente));
+      }
+
+      try {
+        const resultado = await apiPost(`/cuentas/${cuentaId}/pagar`, {
+          item_ids: seleccionados,
+          metodos,
+          operacion_id: pendiente.id,
+        });
+        sessionStorage.removeItem(pendienteKey);
+        cerrarModalPago();
+        await avisar(`Factura ${resultado.numeroFactura} generada por ₡${formatoMoneda(resultado.montoTotal)}`);
+        if (resultado.cuentaCerrada) {
+          window.location.href = '/';
+        } else {
+          cargar();
+        }
+      } catch (err) {
+        document.getElementById('modal-error').textContent = err.message;
+      }
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

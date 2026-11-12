@@ -1,0 +1,89 @@
+const path = require('path');
+const express = require('express');
+const { autenticar, permitir, protegerPaginas, protegerOrigen } = require('./middleware/auth');
+const { restaurante } = require('./configRestaurante');
+
+const app = express();
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '32kb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+app.get('/config-restaurante.js', (req, res) => {
+  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify(restaurante)};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};`);
+});
+app.use('/api', protegerOrigen);
+app.use('/api', require('./routes/auth'));
+app.use('/api', autenticar);
+app.use('/api', (req, res, next) => {
+  if (req.usuario.password_temporal) return res.status(403).json({
+    error: 'Debes cambiar tu contraseña temporal en Mi cuenta antes de continuar',
+    cambiar_password: true,
+  });
+  next();
+});
+app.get('/api/restaurantes-disponibles', (req, res) => {
+  if (req.usuario.rol !== 'dueno') return res.status(403).json({ error: 'Solo el dueño puede consultar los restaurantes' });
+  const opciones = [
+    { id: 'rancho', nombre: 'Rancho del Marisco', tema: 'marino', env: 'DUVLY_URL_RANCHO' },
+    { id: 'aqui_es', nombre: 'Bar y Restaurante Aquí Es', tema: 'naranja', env: 'DUVLY_URL_AQUI_ES' },
+    { id: 'cancha', nombre: 'SportBar La Cancha', tema: 'deportivo', env: 'DUVLY_URL_CANCHA' },
+  ];
+  res.json(opciones.map((o) => {
+    const value = process.env[o.env];
+    let url = null;
+    try { if (value && new URL(value).protocol === 'https:') url = new URL(value).origin; } catch {}
+    return { id:o.id, nombre:o.nombre, tema:o.tema,
+      actual:o.nombre === restaurante.nombre, url };
+  }));
+});
+app.use('/api', (req, res, next) => {
+  const path = req.path;
+  const admin = () => permitir('administrador', 'dueno')(req, res, next);
+  // El dueño consulta reportes y administra usuarios, pero no opera la caja.
+  if (req.usuario.rol === 'dueno' && (
+    path.startsWith('/cuentas') || path.startsWith('/items') ||
+    (path.startsWith('/puntos') && req.method !== 'GET') ||
+    (path.startsWith('/facturas') && req.method !== 'GET')
+  )) return res.status(403).json({ error: 'El dueño utiliza el panel de reportes, no la caja' });
+  if (req.method === 'DELETE' && /^\/facturas\/[^/]+$/.test(path)) {
+    return res.status(405).json({ error: 'No se permite borrar facturas; utiliza la anulación auditada' });
+  }
+  // Consultar y anular facturas está permitido a los tres roles. El motivo
+  // obligatorio y la identidad se verifican dentro de la ruta de anulación.
+  if (path.startsWith('/facturas')) return next();
+  if (path.startsWith('/reportes') || path.startsWith('/configuracion-reportes') ||
+      path.startsWith('/insumos') ||
+      path.startsWith('/proveedores') || path.startsWith('/rellenos') ||
+      path.startsWith('/consumos-internos') || path.startsWith('/reportes-inventario-enviados') ||
+      path === '/items/privilegiado') return admin();
+  if (req.method === 'PUT' && /^\/items\/[^/]+\/precio$/.test(path)) return admin();
+  if (req.method === 'POST' && path === '/puntos') return admin();
+  if (req.method !== 'GET' && path === '/platos') return admin();
+  next();
+});
+
+app.use('/api', require('./routes/puntos'));
+app.use('/api', require('./routes/menu'));
+app.use('/api', require('./routes/cuentas'));
+app.use('/api', require('./routes/facturas'));
+app.use('/api', require('./routes/inventario'));
+app.use('/api', require('./routes/reportes'));
+
+// Sirve el frontend estático (HTML/CSS/JS sin build)
+app.use(protegerPaginas);
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
+app.use((err, req, res, next) => {
+  console.error('Error de servidor:', err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: 'Error interno del servidor' });
+});
+
+module.exports = app;

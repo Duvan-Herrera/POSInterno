@@ -1,0 +1,35 @@
+/* Interfaz independiente: sin la paleta de ningún restaurante. */
+html[data-tema="dueno"] { color-scheme:light; --duvly-fondo:#f3f5f8; --duvly-superficie:#fff; --duvly-borde:#e0e5ec; --duvly-acento:#334155; --duvly-texto:#222d3a; }
+html[data-tema="dueno"] { background:#f3f5f8; min-height:100%; }
+html[data-tema="dueno"] body { background:#f3f5f8; color:#243143; font-size:16px; min-height:100vh; }
+html[data-tema="dueno"] .barra-superior { background:rgba(255,255,255,.98); border-bottom:1px solid #e3e8ee; padding:16px clamp(18px,4vw,56px); box-shadow:0 4px 18px #17243b09; }
+html[data-tema="dueno"] .marca { font-size:19px; color:#293647; letter-spacing:-.4px; }
+html[data-tema="dueno"] .nav { gap:8px; }
+html[data-tema="dueno"] .nav a { color:#566276; padding:10px 12px; border-radius:9px; font-size:14px; font-weight:600; border:0; }
+html[data-tema="dueno"] .nav a:hover, html[data-tema="dueno"] .nav a.activo { background:#eef1f5; color:#243143; border:0; margin:0; }
+html[data-tema="dueno"] .nav button.nav-salir { color:#4b5869; background:#fff; border:1px solid #dce2e9; padding:10px 14px; }
+html[data-tema="dueno"] .nav button.nav-salir:hover { background:#f4f5f7; }
+html[data-tema="dueno"] .menu-toggle { border-color:#dae1e9; color:#253042; }
+html[data-tema="dueno"] .nav.menu-abierto { background:#fff; border-color:#e2e6ed; }
+html[data-tema="dueno"] .boton:not(.secundario) { background:#354459; color:#fff; border-color:#354459; }
+html[data-tema="dueno"] .boton:not(.secundario):hover { background:#293648; }
+html[data-tema="dueno"] input, html[data-tema="dueno"] select { background:#fff; color:#253143; border:1px solid #d9e0e8; border-radius:10px; }
+html[data-tema="dueno"] .seccion-titulo { color:#606d7e; }
+.owner-container { max-width:1100px; margin:0 auto; padding:38px 22px 65px; }
+.owner-eyebrow { display:inline-block; color:#748196; font-size:12px; letter-spacing:1.8px; text-transform:uppercase; font-weight:800; margin:0 0 10px; }
+.owner-title { font-size:clamp(27px,3.5vw,39px); font-weight:800; letter-spacing:-1.1px; color:#263242; margin:0 0 10px; }
+.owner-lead { color:#738094; font-size:15px; line-height:1.6; margin:0 0 30px; max-width:700px; }
+.owner-panel { background:#fff; border:1px solid #e2e7ee; border-radius:18px; padding:25px; box-shadow:0 10px 30px #1e293b08; }
+.owner-panel h2 { color:#293548; font-size:19px; margin:0 0 18px; }
+.owner-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:18px; }
+.owner-card { background:#fff; border:1px solid #e2e7ed; border-radius:18px; padding:26px; box-shadow:0 9px 28px #1e293b09; color:#2b3747; }
+.owner-card .rest-icon { display:grid; place-items:center; width:47px; height:47px; border-radius:13px; font-size:22px; margin-bottom:18px; background:#edf2f7; }
+.owner-card[data-tema="marino"] .rest-icon { background:#e4f5f6; }
+.owner-card[data-tema="naranja"] .rest-icon { background:#fff0e0; }
+.owner-card[data-tema="deportivo"] .rest-icon { background:#e2f3e7; }
+.owner-card h2 { font-size:20px; letter-spacing:-.5px; margin:0 0 10px; line-height:1.2; }
+.owner-card p { color:#748094; font-size:14px; line-height:1.5; min-height:40px; margin:0 0 18px; }
+.owner-card a { display:inline-flex; justify-content:center; align-items:center; min-height:41px; border-radius:10px; padding:10px 16px; background:#354459; color:white; text-decoration:none; font-size:14px; font-weight:700; }
+.owner-card .pendiente { display:block; color:#9aa4b3; font-size:13px; padding-top:12px; }
+.owner-badge { display:inline-flex; font-size:12px; color:#4a6178; background:#edf1f6; border-radius:30px; padding:6px 11px; margin-bottom:18px; font-weight:700; }
+@media(max-width:760px) { .owner-container{padding:25px 16px 48px} .owner-panel{padding:19px} html[data-tema="dueno"] .nav a{width:100%} }

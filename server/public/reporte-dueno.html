@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es" data-panel-dueno="true">
+<head>
+  <script>document.documentElement.dataset.tema='dueno';</script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duvly · Reportes de ventas</title>
+  <link rel="stylesheet" href="/css/estilo.css"><link rel="stylesheet" href="/css/dueno.css">
+  <style>
+    .owner-metric {display:grid;gap:6px;}
+    .owner-metric .label {font-size:13px;color:#8490a0;font-weight:600;}
+    .owner-metric strong {font-size:32px;color:#243246;letter-spacing:-1px;}
+    .owner-metric .hint {font-size:12px;color:#9ba6b3;}
+    .owner-toolbar {display:flex;gap:8px;flex-wrap:wrap;margin:23px 0;}
+    .owner-toolbar button {border:1px solid #dce3eb;background:#fff;border-radius:10px;padding:11px 19px;font:inherit;font-size:14px;color:#58667a;font-weight:700;cursor:pointer}
+    .owner-toolbar button.activo {background:#354459;color:#fff;border-color:#354459;}
+    .owner-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:17px;}
+    .owner-columns {display:grid;grid-template-columns:1.1fr .9fr;gap:18px;margin-top:18px;}
+    .owner-list {list-style:none;margin:0;padding:0;display:grid;gap:13px;}
+    .owner-list li {display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #edf0f4;padding-bottom:12px;color:#506075;font-size:14px;}
+    .owner-list li strong {color:#26364b;white-space:nowrap;}
+    .owner-subtitle {font-size:13px;color:#7b8798;margin:-5px 0 20px;}
+    #error-reporte {color:#b64545;font-size:14px;min-height:18px;}
+    @media(max-width:800px){.owner-columns{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <header class="barra-superior"><span class="marca">Duvly · Panel del dueño</span><button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav"><a href="/restaurantes.html">Restaurantes</a><a class="activo" href="/reporte-dueno.html">Reportes</a></nav>
+  </header>
+  <main class="owner-container">
+    <a href="/restaurantes.html" style="font-size:13px;text-decoration:none;color:#768294">← Volver a restaurantes</a>
+    <div style="margin-top:25px"><span class="owner-eyebrow">Resumen de ventas</span>
+      <h1 class="owner-title">Reportes del restaurante</h1>
+      <p class="owner-lead" id="nombre-local">Consultando datos de la instalación actual...</p>
+    </div>
+    <div class="owner-toolbar" role="group" aria-label="Período de ventas">
+      <button class="activo" data-periodo="dia">Hoy</button>
+      <button data-periodo="semana">Esta semana</button>
+      <button data-periodo="mes">Este mes</button>
+    </div>
+    <p id="error-reporte" role="alert"></p>
+    <section class="owner-summary" aria-label="Resumen">
+      <div class="owner-panel owner-metric"><span class="label">Ventas totales</span><strong id="total">—</strong><span class="hint">Facturas activas del período</span></div>
+      <div class="owner-panel owner-metric"><span class="label">Facturas emitidas</span><strong id="facturas">—</strong><span class="hint">Sin facturas anuladas</span></div>
+      <div class="owner-panel owner-metric"><span class="label">Promedio por factura</span><strong id="promedio">—</strong><span class="hint">Ventas ÷ facturas</span></div>
+    </section>
+    <div class="owner-columns">
+      <section class="owner-panel"><h2>Productos más vendidos</h2><p class="owner-subtitle">Según unidades vendidas</p><ul class="owner-list" id="productos"></ul></section>
+      <section class="owner-panel"><h2>Métodos de pago</h2><p class="owner-subtitle">Distribución del período</p><ul class="owner-list" id="metodos"></ul></section>
+    </div>
+  </main>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script>
+  <script>
+    document.querySelector('#nombre-local').textContent = `${window.DUVLY_RESTAURANTE?.nombre || 'Restaurante'} · Los datos corresponden únicamente a este negocio.`;
+    const crc = new Intl.NumberFormat('es-CR', { style:'currency', currency:'CRC', maximumFractionDigits:0 });
+    const entero = new Intl.NumberFormat('es-CR');
+    function llenarLista(id, items, formato) {
+      const lista = document.getElementById(id); lista.replaceChildren();
+      if (!items?.length) { const li=document.createElement('li'); li.textContent='Sin datos para este período'; lista.append(li); return; }
+      for (const item of items) {
+        const li=document.createElement('li'); const label=document.createElement('span'); const valor=document.createElement('strong');
+        label.textContent=formato.label(item); valor.textContent=formato.valor(item);
+        li.append(label,valor); lista.append(li);
+      }
+    }
+    async function cargar(periodo) {
+      document.querySelector('#error-reporte').textContent='';
+      document.querySelectorAll('[data-periodo]').forEach((b) => b.classList.toggle('activo', b.dataset.periodo===periodo));
+      try {
+        const response=await fetch(`/api/reportes/ventas?periodo=${periodo}`);
+        if (!response.ok) throw new Error('No fue posible cargar los reportes');
+        const r=await response.json();
+        const total=Number(r.total_vendido)||0, cantidad=Number(r.numero_facturas)||0;
+        document.querySelector('#total').textContent=crc.format(total);
+        document.querySelector('#facturas').textContent=entero.format(cantidad);
+        document.querySelector('#promedio').textContent=crc.format(cantidad?total/cantidad:0);
+        llenarLista('productos',r.platosMasVendidos,{label:(x)=>x.nombre,valor:(x)=>`${entero.format(x.unidades)} uds.`});
+        llenarLista('metodos',r.porMetodoPago,{label:(x)=>x.metodo_pago,valor:(x)=>crc.format(Number(x.total)||0)});
+      } catch(e) { document.querySelector('#error-reporte').textContent=e.message; }
+    }
+    document.querySelectorAll('[data-periodo]').forEach((b) => b.addEventListener('click',()=>cargar(b.dataset.periodo)));
+    cargar('dia');
+  </script>
+</body>
+</html>

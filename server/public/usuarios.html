@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <script>if(localStorage.getItem('duvly_ultimo_rol') === 'dueno') document.documentElement.dataset.tema='dueno';</script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duvly POS · Usuarios</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/dueno.css"><link rel="stylesheet" href="/css/usuarios.css">
+</head>
+<body>
+  <div class="barra-superior"><span class="marca">Duvly · Usuarios</span><button class="menu-toggle" onclick="alternarMenu()">&#9776;</button><nav class="nav"><a id="volver" href="/">Mesas</a></nav></div>
+  <main class="usuarios-layout">
+    <header class="usuarios-encabezado"><h1>Administrar colaboradores</h1>
+      <p>Creá accesos individuales y controlá quién puede ingresar al sistema. Cada persona tendrá su propio correo y contraseña.</p>
+    </header>
+    <div class="usuarios-columns">
+      <section class="usuarios-panel"><h2>Nuevo colaborador</h2><p class="panel-ayuda">Completá los datos para crear una cuenta.</p>
+        <form id="nuevo">
+          <label for="nombre">Nombre completo<input id="nombre" placeholder="Ej. María Rodríguez" required maxlength="120"></label>
+          <label for="email">Correo electrónico<input id="email" type="email" placeholder="nombre@restaurante.com" required maxlength="254"></label>
+          <label for="password">Contraseña inicial
+            <span class="campo-password"><input id="password" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" required minlength="8"><button type="button" onclick="verClave('password',this)">Ver</button></span>
+          </label>
+          <label for="rol">Rol de acceso<select id="rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
+          <button class="boton" type="submit">+ Crear colaborador</button>
+          <p id="mensaje" role="status"></p>
+        </form>
+      </section>
+      <section class="usuarios-panel"><h2>Usuarios registrados</h2><p class="panel-ayuda">Podés activar o desactivar los accesos permitidos para tu rol.</p><ul id="usuarios"></ul></section>
+    </div>
+  </main>
+  <div id="modal-editar" class="modal-usuarios" hidden>
+    <div class="dialogo"><h2>Editar colaborador</h2><p>Los cambios cerrarán las sesiones actuales de este usuario.</p>
+      <form id="form-editar">
+        <label>Nombre completo<input id="editar-nombre" required maxlength="120"></label>
+        <label>Correo electrónico<input id="editar-email" type="email" required maxlength="254"></label>
+        <label>Rol<select id="editar-rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
+        <p id="editar-error" role="alert"></p>
+        <div class="acciones"><button type="button" onclick="cerrarModalEditar()">Cancelar</button><button class="principal" type="submit">Guardar cambios</button></div>
+      </form>
+    </div>
+  </div>
+  <div id="modal-clave" class="modal-usuarios" hidden>
+    <div class="dialogo"><h2>Contraseña temporal</h2>
+      <p>Copiala y compartila directamente con el colaborador. Al cerrar esta ventana no volveremos a mostrarla.</p>
+      <input id="clave-generada" class="clave-temporal" readonly aria-label="Contraseña temporal generada" style="width:100%;border:1px solid #d8e1e9;cursor:text">
+      <p id="copiar-resultado" role="status" style="min-height:18px"></p>
+      <p>Al iniciar sesión deberá cambiar esta contraseña antes de utilizar el POS.</p>
+      <div class="acciones"><button type="button" onclick="copiarClave()">Copiar contraseña</button><button class="principal" onclick="cerrarClave()">Listo</button></div>
+    </div>
+  </div>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+  <script src="/js/api.js"></script><script src="/js/nav.js"></script><script src="/js/dialogos.js"></script>
+  <script>
+    let usuarioEditando = null;
+    let rolActual = null;
+    function verClave(id, boton) {
+      const campo = document.getElementById(id); campo.type = campo.type === 'password' ? 'text' : 'password';
+      boton.textContent = campo.type === 'password' ? 'Ver' : 'Ocultar';
+    }
+    function cerrarModalEditar() { document.querySelector('#modal-editar').hidden = true; usuarioEditando = null; }
+    function cerrarClave() { document.querySelector('#clave-generada').value = ''; document.querySelector('#copiar-resultado').textContent=''; document.querySelector('#modal-clave').hidden = true; }
+    async function copiarClave() {
+      const input = document.querySelector('#clave-generada');
+      const estado = document.querySelector('#copiar-resultado');
+      let copiado = false;
+      if (navigator.clipboard?.writeText) {
+        try { await navigator.clipboard.writeText(input.value); copiado = true; } catch {}
+      }
+      if (!copiado) {
+        input.focus(); input.select(); input.setSelectionRange(0,input.value.length);
+        try { copiado = document.execCommand('copy'); } catch {}
+      }
+      estado.textContent = copiado ? '✅ Contraseña copiada. Compartila de forma privada.' : 'El navegador bloqueó la copia automática. La contraseña quedó seleccionada: presioná Ctrl+C.';
+    }
+    function abrirEditar(u) {
+      usuarioEditando = u.id;
+      document.querySelector('#editar-nombre').value = u.nombre;
+      document.querySelector('#editar-email').value = u.email;
+      document.querySelector('#editar-rol').value = u.rol;
+      document.querySelector('#editar-rol').disabled = rolActual === 'administrador';
+      document.querySelector('#editar-error').textContent = '';
+      document.querySelector('#modal-editar').hidden = false;
+    }
+    async function peticion(url, method, body) {
+      const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:body ? JSON.stringify(body) : undefined });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'No se pudo completar la operación');
+      return data;
+    }
+    document.querySelector('#form-editar').addEventListener('submit', async(e) => {
+      e.preventDefault();
+      try {
+        await peticion(`/api/usuarios/${usuarioEditando}`, 'PATCH', {
+          nombre:document.querySelector('#editar-nombre').value,
+          email:document.querySelector('#editar-email').value,
+          rol:document.querySelector('#editar-rol').value,
+        });
+        cerrarModalEditar(); await cargarUsuarios();
+      } catch(err) { document.querySelector('#editar-error').textContent = err.message; }
+    });
+    async function cargarUsuarios() {
+      const yo = await apiGet('/auth/me');
+      rolActual = yo.rol;
+      if (!['dueno', 'administrador'].includes(yo.rol)) { location.replace('/'); return; }
+      const volver = document.querySelector('#volver');
+      if (volver) {
+        volver.href = yo.rol === 'dueno' ? '/restaurantes.html' : '/';
+        volver.textContent = yo.rol === 'dueno' ? 'Restaurantes' : 'Mesas';
+      }
+      if (yo.rol === 'administrador') document.querySelector('#rol').innerHTML = '<option value="mesero">Mesero</option>';
+      const usuarios = await apiGet('/usuarios');
+      const lista = document.querySelector('#usuarios');
+      lista.replaceChildren();
+      usuarios.forEach((u) => {
+        const li = document.createElement('li');
+        const datos = document.createElement('div'); datos.className = 'datos';
+        const nombre = document.createElement('div'); nombre.className='nombre'; nombre.textContent=u.nombre;
+        const detalle = document.createElement('div'); detalle.className='detalle';
+        detalle.textContent=`${u.email} · ${u.rol} · ${u.activo ? 'Activo' : 'Inactivo'}`;
+        datos.append(nombre,detalle); li.append(datos);
+        if (u.rol !== 'dueno' && u.id !== yo.id && (yo.rol === 'dueno' || u.rol === 'mesero')) {
+          const acciones = document.createElement('div'); acciones.className = 'usuarios-acciones';
+          const editar = document.createElement('button'); editar.type='button'; editar.textContent='Editar';
+          editar.addEventListener('click', () => abrirEditar(u)); acciones.append(editar);
+          const boton = document.createElement('button');
+          boton.className = 'boton pequeno secundario';
+          boton.type = 'button';
+          boton.textContent = u.activo ? 'Desactivar' : 'Activar';
+          boton.addEventListener('click', async () => {
+            if (!await confirmarAccion(`¿${u.activo ? 'Desactivar' : 'Activar'} a ${u.nombre}?`)) return;
+            try {
+              const respuesta = await fetch(`/api/usuarios/${u.id}/activo`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ activo: !u.activo }),
+              });
+              if (!respuesta.ok) throw new Error((await respuesta.json()).error || 'No se pudo modificar');
+              await cargarUsuarios();
+            } catch (err) { document.querySelector('#mensaje').textContent = err.message; }
+          });
+          acciones.append(boton);
+          const restablecer = document.createElement('button'); restablecer.type='button'; restablecer.textContent='Restablecer clave';
+          restablecer.addEventListener('click', async () => {
+            if (!await confirmarAccion(`¿Generar una nueva contraseña temporal para ${u.nombre}? La anterior dejará de funcionar.`, 'Restablecer clave')) return;
+            try {
+              const data = await peticion(`/api/usuarios/${u.id}/restablecer-password`, 'POST');
+              document.querySelector('#clave-generada').value = data.temporal;
+              document.querySelector('#copiar-resultado').textContent = '';
+              document.querySelector('#modal-clave').hidden = false;
+            } catch(e) { document.querySelector('#mensaje').textContent=e.message; }
+          });
+          acciones.append(restablecer);
+          const eliminar = document.createElement('button'); eliminar.type='button'; eliminar.className='peligro'; eliminar.textContent='Eliminar';
+          eliminar.addEventListener('click', async () => {
+            if (!await confirmarAccion(`¿Eliminar el acceso de ${u.nombre}? Su historial no se borrará.`, 'Eliminar acceso')) return;
+            try { await peticion(`/api/usuarios/${u.id}`, 'DELETE'); await cargarUsuarios(); }
+            catch(e) { document.querySelector('#mensaje').textContent=e.message; }
+          });
+          acciones.append(eliminar); li.append(acciones);
+        }
+        lista.appendChild(li);
+      });
+    }
+    document.querySelector('#nuevo').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const msg = document.querySelector('#mensaje');
+      msg.textContent = '';
+      try {
+        await apiPost('/usuarios', {
+          nombre:document.querySelector('#nombre').value,
+          email:document.querySelector('#email').value,
+          password:document.querySelector('#password').value,
+          rol:document.querySelector('#rol').value,
+        });
+        document.querySelector('#nuevo').reset();
+        msg.textContent = 'Usuario creado correctamente';
+        await cargarUsuarios();
+      } catch (error) { msg.textContent = error.message; }
+    });
+    cargarUsuarios().catch((e) => { document.querySelector('#mensaje').textContent = e.message; });
+  </script>
+</body>
+</html>

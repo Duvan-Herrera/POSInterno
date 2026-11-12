@@ -1,0 +1,332 @@
+* { box-sizing: border-box; }
+/* Un mismo código; cada instalación decide su identidad con DUVLY_RESTAURANTE. */
+html[data-tema="naranja"] { --duvly-fondo:#fff2e4; --duvly-superficie:#fffaf5; --duvly-borde:#e7b38d; --duvly-acento:#e76c18; --duvly-texto:#592d15; }
+html[data-tema="deportivo"] { --duvly-fondo:#101a15; --duvly-superficie:#1e2b23; --duvly-borde:#47745a; --duvly-acento:#37c975; --duvly-texto:#edf9f0; color-scheme:dark; }
+html[data-tema="marino"] { --duvly-fondo:#e9f7f8; --duvly-superficie:#faffff; --duvly-borde:#abd7db; --duvly-acento:#008e9c; --duvly-texto:#164858; }
+html[data-tema] body { background:var(--duvly-fondo); color:var(--duvly-texto); }
+html[data-tema] .barra-superior, html[data-tema] .nav.menu-abierto, html[data-tema] .tarjeta, html[data-tema] .fila { background:var(--duvly-superficie); border-color:var(--duvly-borde); }
+html[data-tema] .marca, html[data-tema] .nav a, html[data-tema] .nav a.activo { color:var(--duvly-texto); }
+html[data-tema] .nav a.activo { border-color:var(--duvly-acento); }
+html[data-tema] .boton:not(.secundario) { background:var(--duvly-acento); }
+html[data-tema="deportivo"] .modal, html[data-tema="deportivo"] .tarjeta.libre { background:#26352b; color:#edf9f0; }
+html, body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f7f1e3;
+  color: #3c2a1e;
+  font-size: 18px;
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+.barra-superior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: #fffaf0;
+  border-bottom: 2px solid #d9c49c;
+  position: relative;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.marca { font-size: 20px; font-weight: 700; color: #4a3324; }
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  min-width: 0;
+  max-width: 100%;
+}
+.nav a {
+  margin-left: 0;
+  text-decoration: none;
+  color: #7a6650;
+  font-size: 16px;
+}
+.nav button.nav-salir {
+  position: static;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  background: #fff1eb;
+  color: #a3472c;
+  border: 1px solid #e9b7a5;
+  border-radius: 9px;
+  padding: 9px 14px;
+  cursor: pointer;
+  margin: 0;
+  white-space: nowrap;
+}
+.nav button.nav-salir:hover { background: #fbe0d6; }
+.nav a.activo { color: #4a3324; font-weight: 700; border-bottom: 3px solid #c1522e; padding-bottom: 4px; }
+
+.menu-toggle {
+  display: none;
+  background: none;
+  border: 2px solid #d9c49c;
+  border-radius: 8px;
+  font-size: 20px;
+  padding: 6px 12px;
+  color: #4a3324;
+  cursor: pointer;
+  line-height: 1;
+}
+
+@media (max-width: 760px) {
+  .marca { font-size: 18px; max-width: 60%; }
+  .menu-toggle { display: block; }
+  .nav {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: 100%; left: 0; right: 0;
+    background: #fffaf0;
+    border-bottom: 2px solid #d9c49c;
+    padding: 8px 20px 16px;
+    z-index: 100;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+  }
+  .nav.menu-abierto { display: flex; }
+  .nav a { margin: 10px 0 0; font-size: 17px; }
+  .nav button.nav-salir { align-self: flex-start; margin-top: 12px; }
+  .nav a.activo { border-bottom: none; padding-bottom: 0; margin-bottom: 10px; border-left: 3px solid #c1522e; padding-left: 10px; }
+}
+
+.contenido { max-width: 1040px; margin: 0 auto; padding: 20px; }
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 480px) {
+  .rejilla, .grid-platos { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+}
+
+.tarjeta {
+  background: #fffaf0;
+  border-radius: 12px;
+  border: 2px solid #d9c49c;
+  padding: 20px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 18px;
+}
+.tarjeta.libre { background: #fffaf0; }
+.tarjeta.ocupada { background: #fbe6df; border-color: #e2734a; }
+.tarjeta.reservada { background: #faeeda; border-color: #ef9f27; }
+.tarjeta.unida { border: 3px solid #c1522e; }
+
+.etiqueta-estado { font-size: 14px; color: #7a6650; margin-top: 6px; }
+
+.seccion-titulo {
+  font-size: 16px;
+  font-weight: 700;
+  color: #7a6650;
+  margin: 30px 0 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fffaf0;
+  border: 2px solid #d9c49c;
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+
+.boton {
+  background: #4a3324;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 13px 24px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.boton:hover { background: #5c4130; }
+.boton.secundario { background: transparent; color: #4a3324; border: 2px solid #c9ab7c; }
+.boton.secundario:hover { background: #f3e6cc; }
+.boton.pequeno { padding: 9px 18px; font-size: 15px; }
+.boton.diminuto { padding: 6px 12px; font-size: 13px; }
+.boton:disabled { opacity: 0.5; cursor: not-allowed; }
+.boton.peligro { background: #a32d2d; color: #fff; border: none; }
+.boton.peligro:hover { background: #8a2424; }
+.boton.advertencia { background: #e0aa5c; color: #fff; border: none; }
+.boton.advertencia:hover { background: #c9924a; }
+.boton.info { background: #3a8a85; color: #fff; border: none; }
+.boton.info:hover { background: #2f716d; }
+
+.grid-botones-existencias { display:grid; grid-template-columns:1fr 1fr; gap:8px; max-width:640px; }
+@media (max-width: 560px) {
+  .grid-botones-existencias { grid-template-columns: 1fr; }
+}
+
+input, select {
+  padding: 11px 14px;
+  border: 2px solid #d9c49c;
+  border-radius: 8px;
+  font-size: 16px;
+  background: #fffaf0;
+  color: #3c2a1e;
+}
+
+.pill { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 14px; }
+.pill.pendiente { background: #faeeda; color: #854f0b; }
+.pill.pagado { background: #eaf3de; color: #3b6d11; }
+.pill.medio { background: #fdead0; color: #b5620a; }
+.pill.bajo { background: #fbe6df; color: #a3391d; }
+
+.checkbox-item { display: flex; align-items: center; gap: 10px; }
+.checkbox-item input[type="checkbox"] { width: 20px; height: 20px; }
+
+.total-grande { font-size: 30px; font-weight: 700; color: #4a3324; }
+
+.modal-fondo {
+  position: fixed; inset: 0; background: rgba(58,40,26,0.45);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 2000; padding: 18px;
+}
+.modal {
+  background: #fffaf0; border-radius: 14px; padding: 26px; width: 360px;
+  max-height: 80vh; overflow-y: auto; font-size: 17px;
+  max-width: 100%; box-shadow: 0 24px 65px #1118273d;
+}
+html[data-tema="dueno"] #modal-dialogo-generico {background:rgba(20,30,47,.48)}
+html[data-tema="dueno"] #modal-dialogo-generico .modal {background:#fff;color:#293648;border:1px solid #dde4ed}
+#modal-dialogo-generico .modal > div:last-child {justify-content:flex-end;flex-wrap:wrap}
+#modal-dialogo-generico .modal button {min-width:115px;min-height:44px;border-radius:10px}
+
+/* Paletas coherentes: reglas comunes que eliminan los restos café/naranja
+   de los componentes base. El estado de mesas sigue diferenciándose. */
+html[data-tema="marino"] {
+  --duvly-fondo:#eaf7fb; --duvly-superficie:#fff; --duvly-borde:#a9d9e8;
+  --duvly-acento:#087fa6; --duvly-texto:#164b63;
+}
+html[data-tema="deportivo"] {
+  --duvly-fondo:#073e27; --duvly-superficie:#115c39; --duvly-borde:#3b9567;
+  --duvly-acento:#087a42; --duvly-texto:#fff; color-scheme:dark;
+}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .barra-superior,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .fila,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .tarjeta,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .modal,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .nav.menu-abierto {
+  background:var(--duvly-superficie);border-color:var(--duvly-borde);color:var(--duvly-texto);
+}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .marca,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .nav a,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .seccion-titulo,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .etiqueta-estado,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .total-grande,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .menu-toggle {color:var(--duvly-texto);}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .nav a.activo {border-color:var(--duvly-acento);}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .boton:not(.peligro):not(.secundario):not(.advertencia),
+html:is([data-tema="marino"],[data-tema="deportivo"]) .boton.info {background:var(--duvly-acento);color:#fff;border-color:var(--duvly-acento);}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .boton.secundario,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .nav button.nav-salir,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .menu-toggle {
+  background:var(--duvly-superficie);color:var(--duvly-texto);border-color:var(--duvly-borde);
+}
+html:is([data-tema="marino"],[data-tema="deportivo"]) input,
+html:is([data-tema="marino"],[data-tema="deportivo"]) select,
+html:is([data-tema="marino"],[data-tema="deportivo"]) textarea {
+  background:#fff;color:#16384a;border-color:var(--duvly-borde);color-scheme:light;
+}
+html:is([data-tema="marino"],[data-tema="deportivo"]) .boton.secundario:hover,
+html:is([data-tema="marino"],[data-tema="deportivo"]) .nav button.nav-salir:hover {filter:brightness(.94);}
+html[data-tema="marino"] .tarjeta.libre {background:#fff;}
+html[data-tema="marino"] .tarjeta.ocupada {background:#d8edf9;border-color:#378cb9;}
+html[data-tema="marino"] .tarjeta.reservada {background:#bfe5fb;border-color:#116c9c;}
+html[data-tema="marino"] .tarjeta.unida {border-color:#087fa6;}
+html[data-tema="marino"] .pill.pendiente,
+html[data-tema="marino"] .pill.medio {background:#d6ecf9;color:#135575;}
+html[data-tema="marino"] .boton.advertencia {background:#216f98;color:#fff;}
+html[data-tema="deportivo"] .tarjeta.libre {background:#115c39;color:#fff;}
+html[data-tema="deportivo"] .tarjeta.ocupada {background:#146d43;border-color:#75c99d;color:#fff;}
+html[data-tema="deportivo"] .tarjeta.reservada {background:#0b4937;border-color:#b0f6c7;color:#fff;}
+html[data-tema="deportivo"] .tarjeta.unida {border-color:#a6f0c6;}
+html[data-tema="deportivo"] .pill.pendiente,
+html[data-tema="deportivo"] .pill.medio {background:#d6f7e5;color:#135633;}
+html[data-tema="deportivo"] .boton.advertencia {background:#157b4c;color:#fff;}
+html[data-tema="deportivo"] .boton:not(.secundario):hover {filter:brightness(1.12);}
+
+/* Jerarquía constante de acciones y controles táctiles. */
+.boton {min-height:44px;display:inline-flex;justify-content:center;align-items:center;text-align:center;line-height:1.25;}
+.grid-botones-existencias {align-items:stretch;}
+.grid-botones-existencias .boton {width:100%;height:100%;min-height:60px;padding:12px 16px;}
+.acciones-inventario {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:min(100%,380px);}
+.acciones-inventario .boton {width:100%;min-height:44px;padding:8px 9px;font-size:13px;}
+@media(max-width:640px){.acciones-inventario{grid-template-columns:1fr;width:100%;}}
+.acciones-inventario .boton.secundario {background:#236da1;color:#fff;border:2px solid #236da1;}
+.acciones-inventario .boton.advertencia {background:#945400;color:#fff;border:2px solid #945400;}
+.acciones-inventario .boton.peligro {background:#ac2636;color:#fff;border:2px solid #ac2636;}
+html[data-tema] .boton.reservar-mesa {background:#b42332!important;color:#fff!important;border:2px solid #b42332!important;}
+html[data-tema] .boton.reservar-mesa:hover {background:#921b27!important;}
+html[data-tema] .tarjeta.reservada {background:#8c1d2b;border-color:#f4a5ab;color:#fff;}
+html[data-tema] .tarjeta.reservada .etiqueta-estado {color:#fff;font-weight:700;text-transform:uppercase;}
+html[data-tema] .tarjeta.reservada .boton.secundario {background:#fff;color:#8c1d2b;border-color:#fff;}
+
+/* Las tarjetas de platos heredan el color real del restaurante. */
+html[data-tema] .plato-card,
+html[data-tema] .fila-pedido,
+html[data-tema] .recibo,
+html[data-tema] .col-derecha {background:var(--duvly-superficie);border-color:var(--duvly-borde);color:var(--duvly-texto);}
+html[data-tema] .plato-img {background:var(--duvly-fondo);}
+html[data-tema] .plato-precio {color:var(--duvly-acento);}
+html[data-tema] .cat-item.activo,
+html[data-tema] .boton-agregar-plato {background:var(--duvly-acento);color:#fff;}
+html[data-tema] .stepper-btn,
+html[data-tema] .tamanos-mini button {border-color:var(--duvly-borde);background:var(--duvly-superficie);color:var(--duvly-texto);}
+html[data-tema] .plato-card .boton-agregar-plato {min-height:36px;}
+
+/* En el SportBar, los elementos que heredan texto oscuro del estilo original
+   pasan a blanco sobre verde. Las entradas blancas mantienen texto oscuro. */
+html[data-tema="deportivo"] body :is(span,p,label,strong,small,h1,h2,h3,h4,a,div)[style*="color:"] {color:#fff!important;}
+html[data-tema="deportivo"] .plato-card,
+html[data-tema="deportivo"] .plato-card .plato-nombre,
+html[data-tema="deportivo"] .plato-card .plato-precio,
+html[data-tema="deportivo"] .fila-pedido,
+html[data-tema="deportivo"] .recibo {color:#fff;}
+html[data-tema="deportivo"] .plato-precio {color:#e5fff0!important;}
+html[data-tema="deportivo"] .tarjeta.reservada {background:#8c1d2b;color:#fff;}
+html[data-tema="deportivo"] .boton.peligro {background:#b42332;color:#fff;}
+html[data-tema="deportivo"] .acciones-inventario .boton.secundario {background:#236da1;color:#fff;border-color:#236da1;}
+html[data-tema="deportivo"] .acciones-inventario .boton.advertencia {background:#945400;color:#fff;border-color:#945400;}
+html[data-tema="deportivo"] .acciones-inventario .boton.peligro {background:#b42332;color:#fff;border-color:#b42332;}
+
+/* Acciones de inventario: mismo tamaño, distinta intención visual.
+   Editar es siempre contorno del tema; corregir es verde; quitar es rojo. */
+html[data-tema] .acciones-inventario .boton.secundario {
+  background:transparent;color:var(--duvly-acento);border:2px solid var(--duvly-acento);
+}
+html[data-tema="deportivo"] .acciones-inventario .boton.secundario {color:#fff;border-color:#8bdbac;background:transparent;}
+html[data-tema] .acciones-inventario .boton.advertencia {background:#23835b;color:#fff;border:2px solid #23835b;}
+html[data-tema] .acciones-inventario .boton.peligro {background:#b42332;color:#fff;border:2px solid #b42332;}
+
+/* Colores básicos y universales: idénticos en los tres restaurantes. */
+.grid-botones-existencias .boton:nth-child(1) {background:#2563a6!important;color:#fff!important;border:1px solid #2563a6!important;}
+.grid-botones-existencias .boton:nth-child(2) {background:#374151!important;color:#fff!important;border:1px solid #374151!important;}
+.grid-botones-existencias .boton:nth-child(3) {background:#b42332!important;color:#fff!important;border:1px solid #b42332!important;}
+.grid-botones-existencias .boton:nth-child(4) {background:#218351!important;color:#fff!important;border:1px solid #218351!important;}
+
+/* El botón Reservar debe ser visible pero compacto dentro de la mesa. */
+html[data-tema] .tarjeta .boton.reservar-mesa {
+  min-height:30px;width:auto!important;max-width:100%;padding:5px 12px;
+  font-size:12px;border-radius:7px;margin:7px auto 0!important;display:flex;
+}
+
+/* Evita la banda beige en páginas cortas (p. ej., informes sin resultados). */
+html[data-tema] {background:var(--duvly-fondo);min-height:100%;}
+html[data-tema] body {background:var(--duvly-fondo);min-height:100vh;}

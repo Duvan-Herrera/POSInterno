@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es" data-panel-dueno="true">
+<head>
+  <script>document.documentElement.dataset.tema='dueno';</script>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duvly POS · Reportes de restaurantes</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <link rel="stylesheet" href="/css/dueno.css">
+</head>
+<body>
+  <header class="barra-superior"><span class="marca">Duvly · Panel del dueño</span><button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
+    <nav class="nav"><a href="/restaurantes.html" class="activo">Restaurantes</a><a href="/reporte-dueno.html">Reportes</a></nav>
+  </header>
+  <main class="owner-container">
+    <span class="owner-eyebrow">Panel general · Duvly</span>
+    <h1 class="owner-title">Tus restaurantes</h1>
+    <p class="owner-lead">Consultá la información de tus negocios desde un espacio administrativo. Elegí un restaurante para revisar sus ventas y reportes.</p>
+    <section id="restaurantes" class="owner-cards" aria-label="Restaurantes">Cargando restaurantes...</section>
+    <p class="owner-lead" style="margin-top:30px;font-size:13px">Los reportes de cada local se mantienen independientes. Para los otros restaurantes, primero se deben configurar sus direcciones seguras.</p>
+  </main>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    async function cargarRestaurantes() {
+      const r = await fetch('/api/restaurantes-disponibles');
+      if (!r.ok) throw new Error('No se pudieron consultar los restaurantes');
+      const items = await r.json();
+      const contenedor = document.querySelector('#restaurantes');
+      contenedor.replaceChildren();
+      items.forEach((r) => {
+        const card = document.createElement('article');
+        card.className = 'owner-card'; card.dataset.tema = r.tema;
+        const icono = document.createElement('div'); icono.className='rest-icon';
+        icono.textContent = r.id === 'rancho' ? '🌊' : r.id === 'aqui_es' ? '🍽️' : '⚽';
+        const titulo = document.createElement('h2'); titulo.textContent = r.nombre;
+        const detalle = document.createElement('p');
+        detalle.textContent = r.actual ? 'Reportes disponibles en esta instalación.' : 'Reportes en una instalación independiente.';
+        card.append(icono, titulo, detalle);
+        if (r.actual || r.url) {
+          const enlace = document.createElement('a');
+          enlace.href = r.actual ? '/reporte-dueno.html' : r.url;
+          enlace.textContent = r.actual ? 'Consultar reportes →' : 'Abrir restaurante →';
+          card.append(enlace);
+        } else {
+          const aviso = document.createElement('span'); aviso.className = 'pendiente';
+          aviso.textContent = 'Pendiente de configurar dirección del restaurante';
+          card.append(aviso);
+        }
+        contenedor.append(card);
+      });
+    }
+    cargarRestaurantes().catch((e) => { document.querySelector('#restaurantes').textContent = e.message; });
+  </script>
+</body>
+</html>

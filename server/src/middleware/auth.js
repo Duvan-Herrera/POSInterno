@@ -1,0 +1,63 @@
+const { buscarSesion } = require('../services/authService');
+
+function cookies(req) {
+  const value = req.headers.cookie || '';
+  const item = value.split(';').map((s) => s.trim()).find((s) => s.startsWith('duvly_session='));
+  return item ? item.slice('duvly_session='.length) : null;
+}
+
+async function autenticar(req, res, next) {
+  try {
+    const user = await buscarSesion(cookies(req));
+    if (!user) return res.status(401).json({ error: 'Debes iniciar sesión' });
+    req.usuario = user;
+    next();
+  } catch (err) { next(err); }
+}
+
+function permitir(...roles) {
+  return (req, res, next) => {
+    if (!req.usuario || !roles.includes(req.usuario.rol)) {
+      return res.status(403).json({ error: 'No tienes permiso para esta acción' });
+    }
+    next();
+  };
+}
+
+function protegerPaginas(req, res, next) {
+  if (req.path === '/' || req.path.endsWith('.html')) {
+    if (req.path === '/login.html') return next();
+    return buscarSesion(cookies(req)).then((usuario) => {
+      if (!usuario) return res.redirect('/login.html');
+      if (usuario.password_temporal && req.path !== '/mi-cuenta.html') return res.redirect('/mi-cuenta.html');
+      if (usuario.rol === 'dueno' && ['/', '/index.html', '/cuenta.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(req.path)) {
+        return res.redirect('/restaurantes.html');
+      }
+      if (usuario.rol !== 'dueno' && ['/restaurantes.html', '/reporte-dueno.html'].includes(req.path)) {
+        return res.status(403).send('Solo el dueño puede acceder a esta pantalla');
+      }
+      if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(req.path)) {
+        return res.status(403).send('Sin permisos para esta pantalla');
+      }
+      req.usuario = usuario;
+      next();
+    }).catch(next);
+  }
+  next();
+}
+
+// El navegador debe efectuar solicitudes de escritura desde el mismo origen.
+function protegerOrigen(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  const host = req.get('x-forwarded-host') || req.get('host');
+  if (!origin || !host) return res.status(403).json({ error: 'Origen no autorizado' });
+  try {
+    if (new URL(origin).host !== host) throw new Error('Origen distinto');
+  } catch {
+    return res.status(403).json({ error: 'Origen no autorizado' });
+  }
+  next();
+}
+
+module.exports = { cookies, autenticar, permitir, protegerPaginas, protegerOrigen };
