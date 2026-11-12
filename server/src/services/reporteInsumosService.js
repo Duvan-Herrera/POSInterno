@@ -2,6 +2,11 @@ const ExcelJS = require('exceljs');
 const { db } = require('../db');
 const { enviarCorreo } = require('./correoService');
 const { restaurante } = require('../configRestaurante');
+const PALETAS_CORREO = {
+  marino: { principal:'#087fa6', fondo:'#f2fbff', suave:'#d8eff8', texto:'#164b63' },
+  naranja: { principal:'#b54f14', fondo:'#fff8f1', suave:'#ffe8d7', texto:'#592d15' },
+  deportivo: { principal:'#115c39', fondo:'#eff9f2', suave:'#d3efdf', texto:'#154b30' },
+};
 
 async function obtenerInventarioCompleto() {
   return db.all(
@@ -14,24 +19,26 @@ async function obtenerInventarioCompleto() {
 // Envuelve cualquier contenido en una plantilla formal tipo membrete,
 // consistente en todos los correos que manda el sistema.
 function plantillaCorreo(subtitulo, cuerpoHtml) {
+  const tema = PALETAS_CORREO[restaurante.tema] || PALETAS_CORREO.marino;
   const fecha = new Date().toLocaleString('es-CR', {
     dateStyle: 'full',
     timeStyle: 'short',
   });
 
+  const cuerpoConTema = cuerpoHtml.replaceAll('#4a3324',tema.texto).replaceAll('#f1e8d4',tema.suave);
   return `
-  <div style="font-family:Georgia,'Times New Roman',serif; max-width:650px; margin:0 auto; border:1px solid #d9c49c; border-radius:8px; overflow:hidden;">
-    <div style="background:#4a3324; padding:24px 32px;">
+  <div style="font-family:Georgia,'Times New Roman',serif; max-width:650px; margin:0 auto; border:1px solid ${tema.suave}; border-radius:8px; overflow:hidden;">
+    <div style="background:${tema.principal}; padding:24px 32px;">
       <h1 style="color:#ffffff; margin:0; font-size:22px; letter-spacing:0.5px;">${restaurante.nombre}</h1>
-      <p style="color:#e6dcc3; margin:4px 0 0; font-size:13px;">Reporte interno de inventario</p>
+      <p style="color:#ffffff; margin:4px 0 0; font-size:13px;">Reporte interno de inventario</p>
     </div>
-    <div style="padding:24px 32px; background:#fffaf0;">
-      <p style="font-size:12px; color:#a5947a; text-transform:uppercase; letter-spacing:0.8px; margin:0 0 2px;">${subtitulo}</p>
-      <p style="font-size:12px; color:#a5947a; margin:0 0 20px;">Generado el ${fecha}</p>
-      ${cuerpoHtml}
+    <div style="padding:24px 32px; background:${tema.fondo};color:${tema.texto};">
+      <p style="font-size:12px; color:${tema.texto}; text-transform:uppercase; letter-spacing:0.8px; margin:0 0 2px;">${subtitulo}</p>
+      <p style="font-size:12px; color:${tema.texto}; margin:0 0 20px;">Generado el ${fecha}</p>
+      ${cuerpoConTema}
     </div>
-    <div style="padding:14px 32px; background:#f1e8d4; border-top:1px solid #d9c49c;">
-      <p style="font-size:11px; color:#a5947a; margin:0;">
+    <div style="padding:14px 32px; background:${tema.suave}; border-top:1px solid ${tema.suave};">
+      <p style="font-size:11px; color:${tema.texto}; margin:0;">
         Este correo se generó automáticamente desde el sistema interno de ${restaurante.nombre}.
         Cada registro queda guardado en la base de datos para auditoría y consulta posterior.
       </p>

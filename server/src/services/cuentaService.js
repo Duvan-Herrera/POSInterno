@@ -11,13 +11,18 @@ function huellaPago(cuentaId, itemIds, metodos) {
   })).digest('hex');
 }
 
-// Número de factura consecutivo simple: 0001, 0002, 0003...
+// Identificador interno: AAAAMMDD-0001. El número es único por base/restaurante,
+// y el bloqueo transaccional impide que dos meseros reciban el mismo consecutivo.
 async function siguienteNumeroFactura(tx) {
   await tx.run('SELECT pg_advisory_xact_lock(7319842)');
+  const fecha = (await tx.get("SELECT TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica','YYYYMMDD') AS fecha")).fecha;
   const fila = await tx.get(
-    "SELECT MAX(CAST(numero_factura AS INTEGER)) AS n FROM pagos WHERE numero_factura ~ '^[0-9]+$'"
+    "SELECT MAX(CAST(RIGHT(numero_factura, 4) AS INTEGER)) AS n FROM pagos WHERE numero_factura LIKE $1 AND numero_factura ~ '^[0-9]{8}-[0-9]{4}$'",
+    [`${fecha}-%`]
   );
-  return String((fila.n || 0) + 1).padStart(4, '0');
+  const numero = Number(fila.n || 0) + 1;
+  if (numero > 9999) throw new Error('Se alcanzó el límite diario de comprobantes');
+  return `${fecha}-${String(numero).padStart(4, '0')}`;
 }
 
 // Abre una cuenta para uno o varios puntos de servicio (mesas unidas o no)

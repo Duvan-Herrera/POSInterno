@@ -1,6 +1,7 @@
 const express = require('express');
 const { db, transaccion } = require('../db');
 const {
+  reporteVentasRango,
   reporteVentas,
   ventasPorDia,
   ventasPorSemana,
@@ -13,6 +14,19 @@ const { reprogramar } = require('../services/cronService');
 const { validarDestinatarios, permitidos } = require('../services/destinatariosService');
 const { restaurante } = require('../configRestaurante');
 const router = express.Router();
+
+router.get('/reportes/ventas-rango', async (req, res) => {
+  const { inicio, fin } = req.query;
+  const valido = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '') &&
+    !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) &&
+    new Date(`${v}T00:00:00Z`).toISOString().slice(0,10) === v;
+  if (!valido(inicio) || !valido(fin) || fin < inicio ||
+      (Date.parse(fin) - Date.parse(inicio)) / 86400000 > 366) {
+    return res.status(400).json({ error:'Selecciona un rango válido de máximo 366 días' });
+  }
+  try { res.json(await reporteVentasRango(inicio, fin)); }
+  catch(err) { res.status(400).json({ error:err.message }); }
+});
 
 router.get('/reportes/destinatarios-permitidos', (req, res) => {
   res.json({ restaurante: restaurante.nombre, emails: permitidos() });
