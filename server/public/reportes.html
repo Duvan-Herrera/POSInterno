@@ -86,8 +86,16 @@
       try {
         const r = await apiGet(`/reportes/ventas-rango?inicio=${encodeURIComponent(inicio)}&fin=${encodeURIComponent(fin)}`);
         document.getElementById('resumen-ventas').innerHTML = `
-          <div class="fila"><span>Ventas netas de comprobantes activos</span><strong class="total-grande">₡${formatoMoneda(r.total_vendido)}</strong></div>
-          <div class="fila"><span>Comprobantes: ${r.numero_facturas}</span><span>Ticket promedio: ₡${formatoMoneda(r.ticket_promedio)}</span></div>`;
+          <div class="resumen-ventas-simple">
+            <div class="resumen-ventas-dato">
+              <span class="resumen-ventas-etiqueta">Total vendido</span>
+              <strong class="resumen-ventas-cantidad">₡${formatoMoneda(r.total_vendido)}</strong>
+            </div>
+            <div class="resumen-ventas-dato">
+              <span class="resumen-ventas-etiqueta">Ventas</span>
+              <strong class="resumen-ventas-cantidad">${Number(r.numero_facturas) || 0}</strong>
+            </div>
+          </div>`;
         document.getElementById('metodos-rango').innerHTML = '<div class="seccion-titulo">Medios de pago</div>' +
           (r.porMetodoPago.map(m => `<div class="fila"><span>${textoSeguro(m.metodo_pago)}</span><strong>₡${formatoMoneda(m.total)}</strong></div>`).join('') || '<p>Sin pagos en el período.</p>');
         document.getElementById('platos-top').innerHTML = '<div class="seccion-titulo">Productos más vendidos</div>' +
@@ -123,24 +131,6 @@
       document.getElementById('cancelar-edicion').style.display = '';
       document.getElementById('correos-config').focus();
     }
-    async function cargarVentas(periodo) {
-      const r = await apiGet(`/reportes/ventas?periodo=${periodo}`);
-      document.getElementById('resumen-ventas').innerHTML = `
-        <div class="fila">
-          <span>${r.numero_facturas} facturas</span>
-          <span class="total-grande">₡${formatoMoneda(r.total_vendido)}</span>
-        </div>`;
-      document.getElementById('platos-top').innerHTML =
-        '<div class="seccion-titulo">Más vendidos</div>' +
-        r.platosMasVendidos
-          .map(
-            (p) => `<div class="fila"><span>${p.nombre}</span><span>${p.unidades} und · ₡${formatoMoneda(p.total)}</span></div>`
-          )
-          .join('');
-
-      await cargarGrafico(periodo);
-    }
-
     async function cargarConfigs() {
       const configs = await apiGet('/configuracion-reportes');
       configuracionesActuales = configs;

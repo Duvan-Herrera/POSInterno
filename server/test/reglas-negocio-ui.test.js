@@ -12,11 +12,14 @@ test('comprobante interno usa fecha Costa Rica y secuencia bajo bloqueo transacc
   assert.match(codigo, /numero > 9999/);
 });
 
-test('análisis de ventas utiliza rango y calcula promedio, evolución y medios', () => {
+test('análisis de ventas utiliza rango, total, cantidad, evolución y medios', () => {
   const pagina = leer('public/reportes.html');
   assert.match(pagina, /id="rango-desde"/);
   assert.match(pagina, /id="rango-hasta"/);
-  assert.match(pagina, /ticket_promedio/);
+  assert.match(pagina, /resumen-ventas-simple/);
+  assert.match(pagina, /r.total_vendido/);
+  assert.match(pagina, /r.numero_facturas/);
+  assert.doesNotMatch(pagina, /ticket_promedio|Ticket promedio/);
   assert.match(pagina, /porMetodoPago/);
   assert.match(pagina, /r\.evolucion/);
   const rutas = leer('src/routes/reportes.js');

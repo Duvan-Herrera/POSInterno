@@ -378,3 +378,51 @@ html[data-tema] body {background:var(--duvly-fondo);min-height:100vh;}
 .duvly-demo-contenido[hidden] {display:none!important;}
 .duvly-demo-contenido select {width:100%;padding:8px;border:0;border-radius:7px;background:#fff;color:#172336;
   font:inherit;min-width:0;}
+
+
+/* Fase 16: resumen financiero limpio, cifras completas en pantallas pequeñas. */
+#resumen-ventas .resumen-ventas-simple {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin:12px 0 22px;
+}
+#resumen-ventas .resumen-ventas-dato {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  min-width:0;
+  gap:8px;
+  padding:18px 20px;
+  border:2px solid var(--duvly-borde,#d9c49c);
+  border-radius:12px;
+  background:var(--duvly-superficie,#fffaf0);
+  color:var(--duvly-texto,#4a3324);
+}
+#resumen-ventas .resumen-ventas-etiqueta {
+  font-size:14px;
+  font-weight:600;
+  line-height:1.3;
+}
+#resumen-ventas .resumen-ventas-cantidad {
+  display:block;
+  max-width:100%;
+  font-size:clamp(17px,4.8vw,32px);
+  font-weight:750;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow-wrap:normal;
+  word-break:normal;
+  letter-spacing:-0.035em;
+  line-height:1.15;
+}
+@media(max-width:480px) {
+  #resumen-ventas .resumen-ventas-simple {gap:9px;}
+  #resumen-ventas .resumen-ventas-dato {padding:14px 11px;}
+  #resumen-ventas .resumen-ventas-cantidad {font-size:clamp(16px,4.3vw,24px);}
+}
+@media(max-width:340px) {
+  #resumen-ventas .resumen-ventas-simple {grid-template-columns:minmax(0,1fr);}
+  #resumen-ventas .resumen-ventas-cantidad {font-size:25px;}
+}
