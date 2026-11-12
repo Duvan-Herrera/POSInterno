@@ -185,7 +185,7 @@
 
         for (const insumo of insumos.filter((i) => i.categoria === categoria)) {
           const fila = document.createElement('div');
-          fila.className = 'fila';
+          fila.className = 'fila inventario-producto';
           fila.style.flexWrap = 'wrap';
           fila.style.alignItems = 'flex-start';
           fila.innerHTML = `
@@ -201,7 +201,7 @@
                 Proveedor: ${insumo.proveedor_nombre || 'sin asignar'}
               </div>
             </div>
-            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+            <div class="inventario-producto-controles" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
               <div style="display:flex; align-items:center; gap:6px;">
                 <label style="font-size:11px; color:#7a6650;">Llegó:</label>
                 <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">

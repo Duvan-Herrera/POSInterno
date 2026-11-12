@@ -330,3 +330,51 @@ html[data-tema] .tarjeta .boton.reservar-mesa {
 /* Evita la banda beige en páginas cortas (p. ej., informes sin resultados). */
 html[data-tema] {background:var(--duvly-fondo);min-height:100%;}
 html[data-tema] body {background:var(--duvly-fondo);min-height:100vh;}
+
+
+/* Fase 15 - Pantallas adaptables y demo visual en Render. */
+.contenido, .fila, .tarjeta, .modal, .reporte-programado-detalle,
+.reporte-programado-acciones, .inventario-producto-controles {min-width:0;}
+.contenido {width:100%;}
+.contenido :is(h1,h2,h3,p,label,span,small), .fila {overflow-wrap:anywhere;}
+.contenido :is(input,select,textarea) {max-width:100%;min-width:0;}
+.reporte-programado {display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.reporte-programado-detalle {flex:1 1 260px;min-width:0;overflow-wrap:anywhere;}
+.reporte-programado-correo {overflow-wrap:anywhere;word-break:break-word;line-height:1.5;}
+.reporte-programado-acciones {display:flex;align-items:stretch;flex:0 1 auto;max-width:100%;gap:8px;flex-wrap:wrap;}
+.reporte-programado-acciones .boton {min-width:0;white-space:normal;flex:1 1 100px;}
+.inventario-producto {display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;}
+.inventario-producto > div:first-child {flex:1 1 240px;min-width:0;}
+.inventario-producto-controles {flex:0 1 380px;min-width:0;max-width:100%;}
+.inventario-producto .acciones-inventario {max-width:100%;}
+/* Los controles táctiles mantienen tamaño accesible sin desbordar tarjetas. */
+.rejilla > *, .grid-botones-existencias > * {min-width:0;}
+@media(max-width:640px) {
+  .contenido {padding:14px;}
+  .fila {padding:14px;}
+  .seccion-titulo {font-size:15px;line-height:1.35;}
+  .reporte-programado {display:block;}
+  .reporte-programado-detalle {margin-bottom:12px;}
+  .reporte-programado-acciones {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;}
+  .reporte-programado-acciones .boton {width:100%;font-size:14px;padding:10px 6px;}
+  .reporte-programado-acciones .boton:last-child:nth-child(odd) {grid-column:1/-1;}
+  .inventario-producto-controles {width:100%;align-items:stretch!important;flex:1 1 100%;}
+  .inventario-producto .acciones-inventario {width:100%;grid-template-columns:repeat(3,minmax(0,1fr));}
+  .inventario-producto .acciones-inventario .boton {font-size:12px;padding:8px 4px;min-height:44px;}
+  .grafico {max-width:100%;overflow-x:auto;}
+  .grafico .barra-col {flex-shrink:0;}
+}
+@media(max-width:360px) {
+  .inventario-producto .acciones-inventario {grid-template-columns:1fr;}
+}
+/* Selector de presentación: independiente de identidad, sesión y base de datos. */
+.duvly-demo-preview {position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:12px;z-index:1500;
+  width:min(300px,calc(100vw - 24px));padding:8px;background:#172336;color:#fff;
+  border:1px solid #91a3bb;border-radius:12px;box-shadow:0 5px 20px #0004;
+  font:14px system-ui,sans-serif;}
+.duvly-demo-abrir {cursor:pointer;width:100%;border:0;border-radius:8px;padding:9px 12px;
+  background:#263d5e;color:#fff;font:600 14px system-ui,sans-serif;text-align:left;}
+.duvly-demo-contenido {padding:10px 5px 3px;max-height:45vh;overflow-y:auto;}
+.duvly-demo-contenido[hidden] {display:none!important;}
+.duvly-demo-contenido select {width:100%;padding:8px;border:0;border-radius:7px;background:#fff;color:#172336;
+  font:inherit;min-width:0;}

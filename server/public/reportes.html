@@ -147,14 +147,14 @@
       document.getElementById('lista-configs').innerHTML = configs
         .map(
           (c) => `
-        <div class="fila">
-          <div>
+        <div class="fila reporte-programado">
+          <div class="reporte-programado-detalle">
             <div>${textoSeguro(c.nombre)}</div>
-            <div style="font-size:12px; color:#5f5e5a;">
+            <div class="reporte-programado-correo" style="font-size:12px; color:#5f5e5a;">
               ${textoSeguro(c.dia_semana)} · ${textoSeguro(c.hora)} · ${textoSeguro(c.destinatarios.map((d) => d.email).join(', '))}
             </div>
           </div>
-          <div style="display:flex; gap:6px;">
+          <div class="reporte-programado-acciones">
             <button class="boton secundario pequeno" onclick="editarConfig(${c.id})">Editar</button>
             <button class="boton secundario pequeno" onclick="enviarAhora(${c.id})">Enviar ahora</button>
             <button class="boton secundario pequeno" onclick="borrarConfig(${c.id})">Eliminar</button>

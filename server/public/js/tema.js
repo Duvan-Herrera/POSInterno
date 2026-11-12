@@ -6,24 +6,36 @@
     aqui_es: { nombre: 'Bar y Restaurante Aquí Es', tema: 'naranja' },
     cancha: { nombre: 'SportBar La Cancha', tema: 'deportivo' },
   };
-  const permitirVistaPrevia = window.DUVLY_MODO_DESARROLLO === true;
+  const permitirVistaPrevia = window.DUVLY_VISTA_PREVIA_HABILITADA === true || window.DUVLY_MODO_DESARROLLO === true;
   const seleccion = permitirVistaPrevia ? sessionStorage.getItem('duvly_vista_previa') : null;
   const vista = (seleccion && opciones[seleccion]) || cfg;
   const vistaDueno = document.documentElement.dataset.panelDueno === 'true' ||
     localStorage.getItem('duvly_ultimo_rol') === 'dueno';
-  document.documentElement.dataset.tema = seleccion && permitirVistaPrevia ? vista.tema : (vistaDueno ? 'dueno' : cfg.tema);
-  document.title = document.title.replaceAll('Rancho del Marisco', vista.nombre);
+  document.documentElement.dataset.tema = vistaDueno ? 'dueno' : (seleccion && permitirVistaPrevia ? vista.tema : cfg.tema);
+  document.title = document.title.replaceAll('Rancho del Marisco', vistaDueno ? cfg.nombre : vista.nombre);
   const actualizar = () => {
     document.querySelectorAll('.marca').forEach((e) => {
-      e.textContent = e.textContent.replaceAll('Rancho del Marisco', vista.nombre);
+      e.textContent = e.textContent.replaceAll('Rancho del Marisco', vistaDueno ? cfg.nombre : vista.nombre);
     });
-    if (!permitirVistaPrevia || !document.body || document.getElementById('duvly-selector-preview')) return;
+    if (!permitirVistaPrevia || vistaDueno || !document.body || document.getElementById('duvly-selector-preview')) return;
     const panel = document.createElement('aside');
     panel.id = 'duvly-selector-preview';
     panel.setAttribute('aria-label', 'Vista previa de colores');
-    panel.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:2500;padding:12px;background:#172336;color:white;border:2px solid #7d91ae;border-radius:12px;box-shadow:0 6px 26px #0005;font:14px system-ui,sans-serif;max-width:min(330px,calc(100vw - 28px))';
+    panel.className = 'duvly-demo-preview';
+    const abrir = document.createElement('button');
+    abrir.type = 'button';
+    abrir.className = 'duvly-demo-abrir';
+    abrir.textContent = '🎨 Ver estilos';
+    abrir.setAttribute('aria-expanded', 'false');
+    const contenido = document.createElement('div');
+    contenido.className = 'duvly-demo-contenido';
+    contenido.hidden = true;
+    abrir.addEventListener('click', () => {
+      contenido.hidden = !contenido.hidden;
+      abrir.setAttribute('aria-expanded', String(!contenido.hidden));
+    });
     const titulo = document.createElement('div');
-    titulo.textContent = '🎨 Vista previa · Solo desarrollo';
+    titulo.textContent = '🎨 Vista previa de diseño';
     titulo.style.cssText = 'font-weight:700;margin-bottom:7px';
     const selector = document.createElement('select');
     selector.style.cssText = 'width:100%;padding:8px;border-radius:7px;background:white;color:#16263d;border:0;font:inherit';
@@ -40,9 +52,10 @@
       location.reload();
     });
     const aviso = document.createElement('div');
-    aviso.textContent = 'Solo cambia la apariencia; los datos siguen en el restaurante real.';
+    aviso.textContent = `Solo cambia el diseño. Todos los datos y operaciones siguen en ${cfg.nombre}.`; 
     aviso.style.cssText = 'font-size:11px;opacity:.9;margin-top:7px;line-height:1.35';
-    panel.append(titulo, selector, aviso);
+    contenido.append(titulo, selector, aviso);
+    panel.append(abrir, contenido);
     document.body.appendChild(panel);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', actualizar);
