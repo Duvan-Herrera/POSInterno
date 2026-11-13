@@ -47,7 +47,7 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
         abiertas.setAttribute('aria-current', 'page');
       }
       const principal = nav.querySelector('a[href="/"]');
-      if (principal) principal.after(abiertas);
+      if (principal) principal.before(abiertas);
       else nav.prepend(abiertas);
     }
     const cuenta = document.createElement('a');

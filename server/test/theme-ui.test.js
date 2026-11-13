@@ -9,7 +9,7 @@ const mesas = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
 const inventario = fs.readFileSync(path.join(publicDir, 'inventario.html'), 'utf8');
 
 test('reservar mesa tiene botón de peligro rojo y estado reservado visible', () => {
-  assert.match(mesas, /class="boton reservar-mesa diminuto"/);
+  assert.match(mesas, /boton reservar-mesa diminuto/);
   assert.match(css, /\.boton\.reservar-mesa\s*\{background:#b42332/);
   assert.match(css, /\.tarjeta\.reservada\s*\{background:#8c1d2b/);
 });

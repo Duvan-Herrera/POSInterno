@@ -22,5 +22,5 @@ test('la pantalla admite mesero y administrador y redirige al dueño', async () 
     assert.equal(httpStatus,rol==='dueno'?403:undefined);
   }
   assert.match(leer('src/app.js'),/app\.get\('\/api\/cuentas-abiertas', permitir\('administrador', 'mesero'\)/);
-  assert.match(leer('public/js/nav.js'),/\['administrador', 'mesero'\]\.includes\(user\.rol\)\) \{\s*const abiertas[\s\S]+?if \(principal\) principal\.after\(abiertas\)/);
+  assert.match(leer('public/js/nav.js'),/\['administrador', 'mesero'\]\.includes\(user\.rol\)\) \{\s*const abiertas[\s\S]+?if \(principal\) principal\.before\(abiertas\)/);
 });

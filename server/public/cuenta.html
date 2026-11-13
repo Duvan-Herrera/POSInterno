@@ -153,9 +153,11 @@
       event.preventDefault();
       salidaProcesada = true;
       try {
-        await fetch(`/api/cuentas/${cuentaId}/cerrar-vacia`, { method: 'POST' });
-      } finally {
+        await apiPost(`/cuentas/${cuentaId}/cerrar-vacia`, {});
         window.location.href = '/';
+      } catch (err) {
+        salidaProcesada = false;
+        await avisar('No se pudo volver a Mesas: ' + err.message);
       }
       return false;
     }
