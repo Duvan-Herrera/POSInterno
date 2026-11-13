@@ -312,3 +312,24 @@ CREATE TABLE IF NOT EXISTS sesiones (
 );
 CREATE INDEX IF NOT EXISTS idx_sesiones_usuario ON sesiones(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_sesiones_vencimiento ON sesiones(vence_en);
+
+-- Configuración de bar por base de datos. La dosis realmente usada queda en el ítem.
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS bar_gestionado BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS bar_por_trago BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS bar_ml INTEGER;
+ALTER TABLE insumos ADD COLUMN IF NOT EXISTS bar_rendimiento INTEGER;
+ALTER TABLE precios_plato ADD COLUMN IF NOT EXISTS insumo_bar_id INTEGER REFERENCES insumos(id);
+ALTER TABLE precios_plato ADD COLUMN IF NOT EXISTS modo_bar TEXT;
+ALTER TABLE items_cuenta ADD COLUMN IF NOT EXISTS insumo_bar_id INTEGER REFERENCES insumos(id);
+ALTER TABLE items_cuenta ADD COLUMN IF NOT EXISTS consumo_bar DOUBLE PRECISION;
+-- La precisión doble evita acumular redondeos al descontar fracciones de botella.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='insumos'::regclass
+              AND attname='stock_actual' AND atttypid='real'::regtype) THEN
+    ALTER TABLE insumos ALTER COLUMN stock_actual TYPE DOUBLE PRECISION,
+      ALTER COLUMN stock_inicial TYPE DOUBLE PRECISION,
+      ALTER COLUMN unidades_vendidas TYPE DOUBLE PRECISION,
+      ALTER COLUMN consumo_interno TYPE DOUBLE PRECISION;
+  END IF;
+END $$;

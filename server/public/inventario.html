@@ -165,7 +165,7 @@
 
       const opcionesProveedor =
         '<option value="">Sin proveedor</option>' +
-        proveedores.map((p) => `<option value="${p.id}">${p.nombre}</option>`).join('');
+        proveedores.map((p) => `<option value="${p.id}">${escaparInventario(p.nombre)}</option>`).join('');
       document.getElementById('nuevo-proveedor').innerHTML = opcionesProveedor;
       document.getElementById('editar-proveedor').innerHTML = opcionesProveedor;
 
@@ -191,15 +191,16 @@
           fila.style.alignItems = 'flex-start';
           fila.innerHTML = `
             <div>
-              <div style="font-weight:700; font-size:17px;">${insumo.nombre}</div>
+              <div style="font-weight:700; font-size:17px;">${escaparInventario(insumo.nombre)}</div>
               <div style="font-size:15px; color:#7a6650; margin-top:4px;">
                 Inicial: ${formatoNumero(insumo.stock_inicial)} ${rotulo(insumo.unidad_medida)}
                 &nbsp;·&nbsp; Vendidas: ${formatoNumero(insumo.unidades_vendidas)}
                 &nbsp;·&nbsp; Consumo interno: ${formatoNumero(insumo.consumo_interno)}
                 &nbsp;·&nbsp; <strong style="color:#4a3324;">Queda: ${formatoNumero(insumo.stock_actual)}</strong>
+                ${insumo.bar_por_trago ? (insumo.bar_rendimiento ? ` · ${insumo.bar_ml} ml · Equivale a ${Math.max(0,Math.floor(insumo.stock_actual*insumo.bar_rendimiento+0.00001))} tragos` : ' · Falta configurar botella') : ''}
               </div>
               <div style="font-size:13px; color:#a5947a; margin-top:2px;">
-                Proveedor: ${insumo.proveedor_nombre || 'sin asignar'}
+                Proveedor: ${escaparInventario(insumo.proveedor_nombre || 'sin asignar')}
               </div>
             </div>
             <div class="inventario-producto-controles" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
@@ -208,15 +209,35 @@
                 <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">
               </div>
               <div class="acciones-inventario">
+                ${insumo.bar_por_trago ? `<button class="boton secundario pequeno" onclick="configurarBar(${insumo.id})">Configurar botella</button>` : ''}
                 <button class="boton secundario pequeno" onclick="abrirEditar(${insumo.id})">Editar</button>
                 <button class="boton advertencia pequeno" onclick="abrirCorregirInicial(${insumo.id})">Corregir inicial</button>
-                <button class="boton peligro pequeno" onclick="quitarProducto(${insumo.id}, '${insumo.nombre}')">Quitar</button>
+                <button class="boton peligro pequeno" onclick="quitarProducto(${insumo.id}, insumos.find(i => i.id === ${insumo.id}).nombre)">Quitar</button>
               </div>
             </div>
           `;
           contenedor.appendChild(fila);
         }
       }
+    }
+
+    function escaparInventario(texto) {
+      return String(texto).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+    }
+
+    async function configurarBar(id) {
+      const i=insumos.find(x=>x.id===id);
+      const ml=await pedirTexto(`Tamaño real de ${i.nombre} en mililitros (700, 750 o 1000, por ejemplo)`, i.bar_ml ? String(i.bar_ml) : '');
+      if (ml === null) return;
+      const sugerido=i.bar_ml===Number(ml) ? i.bar_rendimiento : ({700:15,750:15,1000:20})[Number(ml)];
+      const tragos=await pedirTexto('¿Cuántos tragos rinde esta botella?', sugerido ? String(sugerido) : '');
+      if (tragos === null) return;
+      const precio=await pedirTexto('Precio de botella completa en colones. Dejalo vacío para no ofrecerla.', i.bar_precio_botella ? String(i.bar_precio_botella) : '');
+      if (precio === null) return;
+      try {
+        await apiPut(`/insumos/${id}/bar`, {ml:Number(ml),rendimiento:Number(tragos),precio_botella:precio.trim() ? Number(precio) : null});
+        await cargar();
+      } catch (err) { await avisar(err.message); }
     }
 
     function formatoNumero(valor) {
@@ -227,7 +248,7 @@
     function abrirConsumoInterno() {
       const select = document.getElementById('consumo-producto');
       select.innerHTML = insumos
-        .map((i) => `<option value="${i.id}">${i.nombre} (quedan ${formatoNumero(i.stock_actual)} ${i.unidad_medida})</option>`)
+        .map((i) => `<option value="${i.id}">${escaparInventario(i.nombre)} (quedan ${formatoNumero(i.stock_actual)} ${escaparInventario(i.unidad_medida)})</option>`)
         .join('');
       document.getElementById('consumo-cantidad').value = '';
       document.getElementById('consumo-motivo').value = '';

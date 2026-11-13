@@ -1,3 +1,4 @@
+const { devolverBar } = require('./stockBar');
 const { transaccion } = require('../db');
 const { devolverInsumosPorPlato } = require('./inventarioService');
 
@@ -42,6 +43,13 @@ async function anularFacturaCompleta(numeroFactura, datos) {
 
     // 2) Manejo de inventario según si la cocina ya había preparado los platos
     for (const item of items) {
+      if (item.insumo_bar_id) {
+        if (yaSePreparo) {
+          await tx.run('INSERT INTO mermas (insumo_id,cantidad,motivo,anulacion_id) VALUES ($1,$2,$3,$4)',
+            [item.insumo_bar_id,item.consumo_bar,`Anulación factura ${numeroFactura}`,anulacionId]);
+        } else await devolverBar(tx,item);
+        continue;
+      }
       if (yaSePreparo) {
         // Ya se cocinó: el insumo ya estaba descontado del stock cuando se
         // tomó el pedido, así que no se toca el stock — se registra como pérdida.

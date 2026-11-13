@@ -1,3 +1,4 @@
+const { descontarBar, devolverBar } = require('./stockBar');
 const { db, transaccion } = require('../db');
 const { descontarInsumosPorPlato, devolverInsumosPorPlato } = require('./inventarioService');
 const { createHash } = require('node:crypto');
@@ -150,10 +151,13 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
       const subcuenta = await tx.get('SELECT id FROM subcuentas WHERE id = $1 AND cuenta_id = $2', [subcuentaId, cuentaId]);
       if (!subcuenta) throw new Error('La persona no pertenece a esta cuenta');
     }
+    const consumoBar = precioPlato.insumo_bar_id
+      ? await descontarBar(tx, precioPlato.insumo_bar_id, precioPlato.modo_bar, cantidad)
+      : null;
     const itemId = (
     await tx.run(
-      `INSERT INTO items_cuenta (cuenta_id, subcuenta_id, plato_id, tamano, cantidad, precio_unitario, notas)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      `INSERT INTO items_cuenta (cuenta_id, subcuenta_id, plato_id, tamano, cantidad, precio_unitario, notas, insumo_bar_id, consumo_bar)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [
         cuentaId,
         subcuentaId || null,
@@ -162,11 +166,13 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
         cantidad,
         precioPlato.precio,
         notas || null,
+        precioPlato.insumo_bar_id || null,
+        consumoBar,
       ]
     )
   ).lastInsertRowid;
 
-    await descontarInsumosPorPlato(precioPlato.plato_id, cantidad, tx);
+    if (!precioPlato.insumo_bar_id) await descontarInsumosPorPlato(precioPlato.plato_id, cantidad, tx);
     return itemId;
   });
 }
@@ -305,7 +311,8 @@ async function quitarItem(itemId) {
       throw new Error('Solo se pueden quitar items que todavía no se han cobrado');
     }
 
-    await devolverInsumosPorPlato(item.plato_id, item.cantidad, tx);
+    if (item.insumo_bar_id) await devolverBar(tx, item);
+    else await devolverInsumosPorPlato(item.plato_id, item.cantidad, tx);
 
     await tx.run('DELETE FROM items_cuenta WHERE id = $1', [itemId]);
   });

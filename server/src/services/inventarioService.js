@@ -1,4 +1,4 @@
-const { db: dbDefault } = require('../db');
+const { db: dbDefault, transaccion } = require('../db');
 
 // Cada vez que se vende un plato, se descuentan los insumos de su receta y se
 // suma al contador acumulado de "vendidas" (que solo sube, nunca baja con reabastecimientos).
@@ -55,41 +55,54 @@ async function ajustarStock(insumoId, cantidad) {
 // y reinicia el contador de vendidas, para que Inicial/Vendidas/Queda vuelvan a cuadrar
 // desde este momento. Guarda el reporte en el historial (con fecha) y lo devuelve.
 async function rellenarStock(insumoId, cantidad) {
-  const insumo = await dbDefault.get('SELECT * FROM insumos WHERE id = $1', [insumoId]);
-  if (!insumo) throw new Error('Producto no encontrado');
+  return transaccion(async tx => {
+    const insumo = await tx.get('SELECT * FROM insumos WHERE id = $1 FOR UPDATE', [insumoId]);
+    if (!insumo) throw new Error('Producto no encontrado');
+    if (insumo.bar_por_trago && !insumo.bar_rendimiento) throw new Error('Configura la botella antes de registrar entradas');
+    if (insumo.bar_gestionado && !Number.isSafeInteger(cantidad)) throw new Error('Registra botellas o unidades enteras en cada entrada');
 
-  const habia = insumo.stock_actual;
-  const ahora = habia + cantidad;
+    const habia = insumo.stock_actual;
+    const ahora = habia + cantidad;
 
-  await dbDefault.run(
-    'UPDATE insumos SET stock_actual = $1, stock_inicial = $1, unidades_vendidas = 0, consumo_interno = 0 WHERE id = $2',
-    [ahora, insumoId]
-  );
+    await tx.run(
+      'UPDATE insumos SET stock_actual = $1, stock_inicial = $1, unidades_vendidas = 0, consumo_interno = 0 WHERE id = $2',
+      [ahora, insumoId]
+    );
 
-  const rellenoId = (
-    await dbDefault.run(
-      `INSERT INTO rellenos_stock (insumo_id, nombre_insumo, habia, se_agrego, ahora)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-      [insumoId, insumo.nombre, habia, cantidad, ahora]
-    )
-  ).lastInsertRowid;
+    const rellenoId = (
+      await tx.run(
+        `INSERT INTO rellenos_stock (insumo_id, nombre_insumo, habia, se_agrego, ahora)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+        [insumoId, insumo.nombre, habia, cantidad, ahora]
+      )
+    ).lastInsertRowid;
 
-  return {
-    rellenoId,
-    nombre: insumo.nombre,
-    categoria: insumo.categoria,
-    unidad_medida: insumo.unidad_medida,
-    habia,
-    seAgrego: cantidad,
-    ahora,
-  };
+    return {
+      rellenoId,
+      nombre: insumo.nombre,
+      categoria: insumo.categoria,
+      unidad_medida: insumo.unidad_medida,
+      habia,
+      seAgrego: cantidad,
+      ahora,
+    };
+  });
 }
 
 // Rellena varios productos a la vez (uno por cada fila con cantidad > 0 en el formulario).
 // Devuelve el reporte de cada uno, para armar un solo correo con todo junto.
 async function rellenarMultiple(rellenos) {
   const reportes = [];
-  for (const r of rellenos.filter((r) => r.cantidad && r.cantidad > 0)) {
+  const entradas = rellenos.filter(r => r.cantidad > 0);
+  // Validar el lote antes de sumar la primera fila para evitar reintentos parciales
+  // por un producto del bar sin configurar.
+  for (const r of entradas) {
+    const insumo = await dbDefault.get('SELECT * FROM insumos WHERE id=$1', [r.insumo_id]);
+    if (!insumo) throw new Error('Producto no encontrado');
+    if (insumo.bar_por_trago && !insumo.bar_rendimiento) throw new Error('Configura la botella de ' + insumo.nombre);
+    if (insumo.bar_gestionado && !Number.isSafeInteger(r.cantidad)) throw new Error('Registra botellas o unidades enteras para ' + insumo.nombre);
+  }
+  for (const r of entradas) {
     reportes.push(await rellenarStock(r.insumo_id, r.cantidad));
   }
   return reportes;

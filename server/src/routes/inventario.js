@@ -1,5 +1,6 @@
 const express = require('express');
-const { db } = require('../db');
+const { db, transaccion } = require('../db');
+const { rendimientoPorDefecto } = require('../services/stockBar');
 const inventarioService = require('../services/inventarioService');
 const { enviarNotificacionRelleno, enviarInformeVentasAhora, enviarReporteRellenoMultiple } = require('../services/reporteInsumosService');
 const { validarDestinatarios } = require('../services/destinatariosService');
@@ -7,7 +8,9 @@ const router = express.Router();
 
 router.get('/insumos', async (req, res) => {
   const insumos = await db.all(
-    `SELECT i.*, p.nombre AS proveedor_nombre
+    `SELECT i.*, p.nombre AS proveedor_nombre,
+       (SELECT pp.precio FROM precios_plato pp WHERE pp.insumo_bar_id=i.id
+        AND pp.modo_bar='botella' AND pp.disponible=1 ORDER BY pp.id LIMIT 1) AS bar_precio_botella
      FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
      WHERE i.activo = 1
      ORDER BY i.categoria, i.nombre`
@@ -199,6 +202,39 @@ router.post('/insumos', async (req, res) => {
   res.status(201).json({ id });
 });
 
+// Solo inventario autorizado por el middleware de la aplicación.
+router.put('/insumos/:id/bar', async (req,res) => {
+  const id=Number(req.params.id);
+  const ml=req.body.ml;
+  const rendimiento=req.body.rendimiento ?? rendimientoPorDefecto(ml);
+  const precio=req.body.precio_botella;
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(ml) || ml < 50 || ml > 5000 ||
+      !Number.isSafeInteger(rendimiento) || rendimiento < 1 || rendimiento > 200 ||
+      (precio !== null && (!Number.isSafeInteger(precio) || precio < 1 || precio > 10000000))) {
+    return res.status(400).json({error:'Revisa los mililitros, el rendimiento y el precio de botella'});
+  }
+  try {
+    await transaccion(async tx => {
+      const insumo=await tx.get('SELECT * FROM insumos WHERE id=$1 AND activo=1 AND bar_por_trago FOR UPDATE',[id]);
+      if (!insumo) throw new Error('Licor por trago no encontrado');
+      if (insumo.bar_ml && insumo.bar_ml !== ml && (Math.abs(insumo.stock_actual) > 0.000001 ||
+          await tx.get("SELECT id FROM items_cuenta WHERE insumo_bar_id=$1 AND estado='pendiente' LIMIT 1",[id]))) {
+        throw new Error('No puedes cambiar el tamaño con botellas en stock o pedidos pendientes');
+      }
+      const trago=await tx.get("SELECT plato_id FROM precios_plato WHERE insumo_bar_id=$1 AND modo_bar='trago'",[id]);
+      if (!trago) throw new Error('El licor no está vinculado al menú');
+      await tx.run('UPDATE insumos SET bar_ml=$1,bar_rendimiento=$2 WHERE id=$3',[ml,rendimiento,id]);
+      const previa=await tx.get("SELECT id FROM precios_plato WHERE insumo_bar_id=$1 AND modo_bar='botella'",[id]);
+      if (previa && precio === null) await tx.run('UPDATE precios_plato SET disponible=0 WHERE id=$1',[previa.id]);
+      else if (previa) await tx.run('UPDATE precios_plato SET precio=$1,disponible=1 WHERE id=$2',[precio,previa.id]);
+      else if (precio !== null) await tx.run(
+        "INSERT INTO precios_plato (plato_id,tamano,precio,insumo_bar_id,modo_bar) VALUES ($1,'botella completa',$2,$3,'botella')",
+        [trago.plato_id,precio,id]);
+    });
+    res.json({ok:true});
+  } catch (err) { res.status(400).json({error:err.message}); }
+});
+
 // Edita nombre/categoría/unidad y corrige el stock inicial si hubo un error al crearlo
 router.put('/insumos/:id', async (req, res) => {
   const { nombre, categoria, unidad_medida, stock_actual, proveedor_id } = req.body;
@@ -207,7 +243,7 @@ router.put('/insumos/:id', async (req, res) => {
 
   const nombreFinal = nombre ? nombre.trim() : insumo.nombre;
   const categoriaFinal = categoria || insumo.categoria;
-  const unidadFinal = unidad_medida || insumo.unidad_medida;
+  const unidadFinal = insumo.bar_gestionado ? insumo.unidad_medida : unidad_medida || insumo.unidad_medida;
   const proveedorFinal = proveedor_id === undefined ? insumo.proveedor_id : proveedor_id || null;
 
   if (nombreFinal.toLowerCase() !== insumo.nombre.toLowerCase()) {
@@ -228,6 +264,9 @@ router.put('/insumos/:id', async (req, res) => {
 
   if (seCorrigioStock) {
     const nuevoStock = Number(stock_actual);
+    if (!Number.isFinite(nuevoStock) || nuevoStock < 0 || (nuevoStock > 0 && insumo.bar_por_trago && !insumo.bar_rendimiento)) {
+      return res.status(400).json({ error: 'Revisa el stock y configura la botella antes de cargar existencias' });
+    }
     await db.run(
       `UPDATE insumos
        SET nombre = $1, categoria = $2, unidad_medida = $3, proveedor_id = $4,
