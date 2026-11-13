@@ -80,6 +80,7 @@
     </div>
   </div>
 
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
@@ -144,7 +145,7 @@
             </div>
           </div>`;
         document.getElementById('metodos-rango').innerHTML = '<div class="seccion-titulo">Medios de pago</div>' +
-          (r.porMetodoPago.map(m => `<div class="fila"><span>${textoSeguro(m.metodo_pago)}</span><strong>₡${formatoMoneda(m.total)}</strong></div>`).join('') || '<p>Sin pagos en el período.</p>');
+          (r.porMetodoPago.map(m => `<div class="fila"><span>${textoSeguro(rotulo(m.metodo_pago))}</span><strong>₡${formatoMoneda(m.total)}</strong></div>`).join('') || '<p>Sin pagos en el período.</p>');
         document.getElementById('platos-top').innerHTML = '<div class="seccion-titulo">Productos más vendidos</div>' +
           (r.platosMasVendidos.map(p=>`<div class="fila"><span>${textoSeguro(p.nombre)}</span><span>${p.unidades} uds. · ₡${formatoMoneda(p.total)}</span></div>`).join('') || '<p>Sin productos vendidos.</p>');
         document.getElementById('titulo-grafico').textContent = `Evolución diaria · ${inicio} al ${fin}`;
@@ -188,7 +189,7 @@
           <div class="reporte-programado-detalle">
             <div>${textoSeguro(c.nombre)}</div>
             <div class="reporte-programado-correo" style="font-size:12px; color:#5f5e5a;">
-              ${textoSeguro(c.dia_semana)} · ${textoSeguro(c.hora)} · ${textoSeguro(c.destinatarios.map((d) => d.email).join(', '))}
+              ${textoSeguro(rotulo(c.dia_semana))} · ${textoSeguro(c.hora)} · ${textoSeguro(c.destinatarios.map((d) => d.email).join(', '))}
             </div>
           </div>
           <div class="reporte-programado-acciones">

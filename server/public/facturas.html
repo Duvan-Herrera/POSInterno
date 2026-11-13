@@ -108,6 +108,7 @@
     </div>
   </div>
 
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
@@ -206,7 +207,7 @@
           </div>
           <div style="text-align:right;">
             <div>₡${formatoMoneda(f.monto_total)}</div>
-            <div style="font-size:12px; color:#7a6650;">${f.metodo_pago}</div>
+            <div style="font-size:12px; color:#7a6650;">${rotulo(f.metodo_pago)}</div>
           </div>
         </div>`
         )
@@ -246,7 +247,7 @@
         .join('');
 
       const filasMetodos = f.metodos
-        .map((m) => `<div class="linea-item"><span>${m.metodo_pago}</span><span>₡${formatoMoneda(m.monto)}</span></div>`)
+        .map((m) => `<div class="linea-item"><span>${rotulo(m.metodo_pago)}</span><span>₡${formatoMoneda(m.monto)}</span></div>`)
         .join('');
 
       const lineaCliente =

@@ -20,6 +20,14 @@
     .abiertas-monto {white-space:nowrap;font-variant-numeric:tabular-nums}
     .abiertas-acciones .boton {text-decoration:none}
     #estado-abiertas {min-height:1.5em}
+    .cobro-acciones {display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .cobro-metodo {display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:end}
+    .cobro-metodo label {display:grid;gap:4px;min-width:0;max-width:100%;font-size:14px}
+    .cobro-metodo input {width:115px;max-width:100%}
+    #cobro-campos {border:0;padding:0;margin:0;min-width:0}
+    #cobro-abierto .modal {width:min(520px,100%)}
+    .abiertas-check {display:flex;align-items:flex-start;gap:8px}
+    .abiertas-check input {flex:none;margin-top:5px}
   </style>
 </head>
 <body>
@@ -40,8 +48,27 @@
     <p id="estado-abiertas" role="status"></p>
     <section id="lista-abiertas" aria-label="Listado de cuentas abiertas"></section>
   </main>
+  <div class="modal-fondo" id="cobro-abierto" style="display:none">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cobro-titulo">
+      <h2 id="cobro-titulo" style="margin-top:0">Cobrar cuenta</h2>
+      <p id="cobro-total"></p>
+      <ul id="cobro-detalle"></ul>
+      <fieldset id="cobro-campos">
+        <div id="cobro-metodos"></div>
+        <button type="button" class="boton secundario pequeno" id="cobro-otro">Agregar método</button>
+        <div class="cobro-acciones">
+          <button type="button" class="boton" id="cobro-confirmar">Confirmar cobro</button>
+          <button type="button" class="boton secundario" id="cobro-cancelar">Cancelar</button>
+        </div>
+      </fieldset>
+      <p id="cobro-error" role="alert"></p>
+    </section>
+  </div>
+  <script src="/js/rotulos.js"></script>
+  <script src="/js/dialogos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script><script src="/js/nav.js"></script>
+  <script src="/js/cobro-abierto.js"></script>
   <script src="/js/cuentas-abiertas.js"></script>
 </body>
 </html>

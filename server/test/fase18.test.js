@@ -51,7 +51,7 @@ test('cuentas de una misma mesa quedan separadas y el enlace depende de los perm
     const document = documento();
     const cuentas = [10,11].map(id => ({id, fecha_apertura:'2026-11-13', mesas:[{mesa:'Mesa 4'}],
       personas:[{id:8,nombre:'José'}], items:[{subcuenta_id:8,plato:'Ceviche',cantidad:2,precio_unitario:2500,estado:'pendiente'}]}));
-    runInNewContext(leer('public/js/cuentas-abiertas.js'), {document,URLSearchParams,window:{},
+    runInNewContext(leer('public/js/cuentas-abiertas.js'), {document,URLSearchParams,window:{},rotulo:x=>x,
       apiGet:async ruta => { assert.equal(ruta,'/cuentas-abiertas');return {cuentas,puedeGestionar}; }});
     await new Promise(setImmediate);
     const lista = document.getElementById('lista-abiertas');

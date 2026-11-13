@@ -13,8 +13,8 @@ test('genera PDF válido en bytes, conserva leyenda y maneja acentos y paréntes
   assert.match(pdf,/DOCUMENTO INTERNO DE CONTROL/);
   assert.match(pdf,/Camar\\363n \\\(ajo\\\)/);
   assert.match(pdf,/Total: CRC 7 ?500/);
-  assert.match(pdf,/efectivo/);
-  assert.match(pdf,/tarjeta/);
+  assert.match(pdf,/Efectivo/);
+  assert.match(pdf,/Tarjeta/);
   const xref = Number(pdf.match(/startxref\n(\d+)/)[1]);
   assert.equal(pdf.slice(xref,xref+4),'xref');
   for (const [i,[,off]] of [...pdf.matchAll(/^(\d{10}) 00000 n /gm)].entries()) {

@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" class="pagina-pedido">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cuenta · Rancho del Marisco</title>
 <link rel="stylesheet" href="/css/estilo.css">
 <style>
+  html.pagina-pedido,html.pagina-pedido body {overflow-x:clip;}
   .contenido-cuenta {max-width:1440px;}
   .layout-pedido { display:grid; gap:16px; align-items:start; min-width:0; }
   .sidebar-categorias {display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
@@ -38,6 +39,15 @@
   .recibo .centrado { text-align:center; }
   .recibo hr { border:none; border-top:1px dashed #b4a37c; margin:12px 0; }
   .recibo .linea-item { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:4px; gap:8px; }
+  .menu-catalogo {position:sticky;top:12px;z-index:3;min-width:0;padding:8px;background:var(--duvly-fondo,#f7f1e3);border:1px solid var(--duvly-borde,#ddd);border-radius:10px;}
+  .menu-catalogo label {display:block;font-size:13px;font-weight:700;margin-bottom:6px;}
+  .menu-catalogo input {width:100%;min-width:0;padding:8px;font-size:16px;}
+  .menu-catalogo .sidebar-categorias {margin-top:8px;max-height:96px;overflow:auto;}
+  .menu-catalogo .cat-item {background:var(--duvly-superficie,#fff);color:var(--duvly-texto,#222);font:inherit;font-size:13px;min-height:38px;text-align:left;}
+  .menu-catalogo .cat-item.activo {background:var(--duvly-acento,#4a3324);color:#fff;}
+  @media(min-width:1280px) {
+    .menu-catalogo .sidebar-categorias {max-height:calc(100dvh - 142px);}
+  }
   .layout-principal {display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start;}
   .col-izquierda,.col-derecha {min-width:0;}
   .col-derecha {
@@ -75,7 +85,8 @@
   }
   @media (min-width:1280px) {
     .layout-pedido {grid-template-columns:150px minmax(0,1fr);}
-    .sidebar-categorias {flex-direction:column;}
+    .menu-catalogo {position:sticky;top:36px;}
+    .sidebar-categorias {flex-direction:column;max-height:calc(100dvh - 142px);overflow:auto;}
   }
 </style>
 </head>
@@ -93,7 +104,7 @@
   </div>
 
   <div class="contenido contenido-cuenta">
-    <a href="/" onclick="return volverMesas(event)" style="font-size:13px; color:#7a6650;">&larr; volver al mapa de mesas</a>
+    <a href="/" onclick="return volverMesas(event)" style="font-size:13px; color:#7a6650;">&larr; Volver al mapa de mesas</a>
     <h2 id="titulo-cuenta" style="margin-top:8px;"></h2>
 
     <div class="layout-principal">
@@ -108,7 +119,11 @@
 
         <div class="seccion-titulo">Agregar al pedido</div>
         <div class="layout-pedido">
-          <div class="sidebar-categorias" id="sidebar-categorias"></div>
+          <div class="menu-catalogo">
+            <label for="buscar-plato">Buscar platos</label>
+            <input type="search" id="buscar-plato" placeholder="Ej. Ceviche" oninput="buscarPlatos()">
+            <div class="sidebar-categorias" id="sidebar-categorias"></div>
+          </div>
           <div class="grid-platos" id="grid-platos"></div>
         </div>
       </div>
@@ -157,6 +172,7 @@
     </div>
   </div>
 
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
@@ -298,15 +314,23 @@
       contenedor.innerHTML = categorias
         .map(
           (c) => `
-          <div class="cat-item ${c.id === categoriaActiva ? 'activo' : ''}" onclick="cambiarCategoria(${c.id})">
+          <button type="button" class="cat-item ${c.id === categoriaActiva && !document.getElementById('buscar-plato').value ? 'activo' : ''}" onclick="cambiarCategoria(${c.id})">
             <span class="cat-emoji">${EMOJI_CATEGORIA[c.nombre] || '🍽️'}</span>
-            <span>${c.nombre}</span>
-          </div>`
+            <span>${escapar(rotulo(c.nombre))}</span>
+          </button>`
         )
         .join('');
     }
 
+    function escapar(valor) {
+      return String(valor ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function buscarPlatos() {
+      renderizarChips();
+      renderizarPlatos();
+    }
     function cambiarCategoria(id) {
+      document.getElementById('buscar-plato').value = '';
       categoriaActiva = id;
       renderizarChips();
       renderizarPlatos();
@@ -331,7 +355,10 @@
 
     function renderizarPlatos() {
       const contenedor = document.getElementById('grid-platos');
-      const platosCategoria = platos.filter((p) => p.categoria_id === categoriaActiva);
+      const busqueda = buscarTexto(document.getElementById('buscar-plato').value);
+      const platosCategoria = platos.filter(p => busqueda
+        ? buscarTexto(p.nombre).includes(busqueda)
+        : p.categoria_id === categoriaActiva);
 
       contenedor.innerHTML = platosCategoria
         .map((plato) => {
@@ -343,7 +370,7 @@
               <div class="plato-card">
                 ${imagenPlato(plato)}
                 <div class="plato-info">
-                  <div class="plato-nombre">${plato.nombre}</div>
+                  <div class="plato-nombre">${escapar(rotulo(plato.nombre))}</div>
                   <div class="plato-precio">₡${formatoMoneda(precio.precio)}</div>
                   <div class="stepper-fila">
                     <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, -1)">−</button>
@@ -358,7 +385,7 @@
             <div class="plato-card">
               ${imagenPlato(plato)}
               <div class="plato-info">
-                <div class="plato-nombre">${plato.nombre}</div>
+                <div class="plato-nombre">${escapar(rotulo(plato.nombre))}</div>
                 <div class="stepper-fila">
                   <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, -1)">−</button>
                   <span class="stepper-valor" id="cant-${plato.id}">${cantidadesPorPlato[plato.id]}</span>
@@ -368,14 +395,14 @@
                   ${plato.precios
                     .map(
                       (precio) =>
-                        `<button onclick="agregarConCantidad(${precio.id}, ${plato.id})">${precio.tamano}<br>₡${formatoMoneda(precio.precio)}</button>`
+                        `<button onclick="agregarConCantidad(${precio.id}, ${plato.id})">${rotulo(precio.tamano)}<br>₡${formatoMoneda(precio.precio)}</button>`
                     )
                     .join('')}
                 </div>
               </div>
             </div>`;
         })
-        .join('') || '<p style="color:#a5947a;">No hay platos en esta categoría.</p>';
+        .join('') || (busqueda ? '<p>No se encontraron platos con ese nombre.</p>' : '<p>No hay platos en esta categoría.</p>');
     }
 
     const cantidadesPorPlato = {};
@@ -429,8 +456,8 @@
                   : ''
               }
               <div>
-                <div>${item.cantidad} × ${nombreItem(item)}</div>
-                <span class="pill ${item.estado}">${item.estado}</span>
+                <div>${item.cantidad} × ${escapar(rotulo(nombreItem(item)))}</div>
+                <span class="pill ${item.estado}">${rotulo(item.estado)}</span>
               </div>
             </div>
             <div class="importe-pedido">₡${formatoMoneda(item.precio_unitario * item.cantidad)}</div>
@@ -559,7 +586,7 @@
     function abrirModalPago() {
       const seleccionados = Array.from(document.querySelectorAll('.chk-item:checked'));
       if (seleccionados.length === 0) {
-        avisar('Selecciona al menos un item para cobrar.');
+        avisar('Selecciona al menos un ítem para cobrar.');
         return;
       }
 
@@ -593,7 +620,7 @@
           <select class="metodo-select" onchange="alternarCampoRecibido(this)">
             <option value="efectivo">Efectivo</option>
             <option value="tarjeta">Tarjeta</option>
-            <option value="sinpe">Sinpe Móvil</option>
+            <option value="sinpe">SINPE Móvil</option>
           </select>
           <div style="display:flex; flex-direction:column;">
             <label style="font-size:11px; color:#7a6650;">Monto de este método</label>

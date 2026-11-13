@@ -60,6 +60,7 @@
       <section class="owner-panel"><h2>Métodos de pago</h2><p class="owner-subtitle">Distribución del período</p><ul class="owner-list" id="metodos"></ul></section>
     </div>
   </main>
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script><script src="/js/api.js"></script>
   <script>
     document.querySelector('#nombre-local').textContent = `${window.DUVLY_RESTAURANTE?.nombre || 'Restaurante'} · Los datos corresponden únicamente a este negocio.`;
@@ -134,7 +135,7 @@
         document.querySelector('#total').textContent=crc.format(total);
         document.querySelector('#facturas').textContent=entero.format(cantidad);
         llenarLista('productos',r.platosMasVendidos,{label:(x)=>x.nombre,valor:(x)=>`${entero.format(x.unidades)} uds.`});
-        llenarLista('metodos',r.porMetodoPago,{label:(x)=>x.metodo_pago,valor:(x)=>crc.format(Number(x.total)||0)});
+        llenarLista('metodos',r.porMetodoPago,{label:(x)=>rotulo(x.metodo_pago),valor:(x)=>crc.format(Number(x.total)||0)});
       } catch(e) { if (actual === consulta) document.querySelector('#error-reporte').textContent=e.message; }
     }
     cambiarPeriodoVentas();

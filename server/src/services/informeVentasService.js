@@ -1,3 +1,4 @@
+const { rotulo } = require('../../public/js/rotulos');
 const ExcelJS = require('exceljs');
 const { db } = require('../db');
 const { detalleVentasDeFecha } = require('./reporteVentasService');
@@ -5,7 +6,7 @@ const { enviarCorreo } = require('./correoService');
 
 function construirHtmlVentas(detalle) {
   const filasMetodo = detalle.porMetodoPago
-    .map((m) => `<li>${m.metodo_pago}: ₡${m.total} (${m.numero_pagos} pagos)</li>`)
+    .map((m) => `<li>${rotulo(m.metodo_pago)}: ₡${m.total} (${m.numero_pagos} pagos)</li>`)
     .join('');
 
   return `
@@ -44,7 +45,7 @@ async function construirExcelVentas(detalle) {
     celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1E8D4' } };
   });
   for (const m of detalle.porMetodoPago) {
-    hoja.addRow([m.metodo_pago, m.numero_pagos, m.total]);
+    hoja.addRow([rotulo(m.metodo_pago), m.numero_pagos, m.total]);
   }
   hoja.addRow([]);
 

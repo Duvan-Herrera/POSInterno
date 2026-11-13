@@ -69,6 +69,7 @@
     </div>
   </div>
 
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
@@ -229,7 +230,7 @@
               abrir.id = 'mesa-' + id;
               abrir.disabled = abriendo || (modoUnir && punto.estado === 'ocupada');
               if (modoUnir) abrir.setAttribute('aria-pressed',String(elegida));
-              tarjeta.append(abrir,nodo('div',elegida ? 'Seleccionada' : punto.estado,'etiqueta-estado'));
+              tarjeta.append(abrir,nodo('div',elegida ? 'Seleccionada' : rotulo(punto.estado),'etiqueta-estado'));
               if (!modoUnir && !abriendo) {
                 if (punto.estado === 'libre') tarjeta.append(boton('Reservar',() => cambiarReserva(id,'reservada'),'boton reservar-mesa diminuto'));
                 if (punto.estado === 'reservada') tarjeta.append(boton('Cancelar reserva',() => cambiarReserva(id,'libre'),'boton secundario diminuto'));

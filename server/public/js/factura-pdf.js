@@ -1,4 +1,5 @@
 (() => {
+  const rotulo = typeof module === 'object' ? require('./rotulos').rotulo : window.rotulo;
   const ancho = 300, alto = 500;
   const formatoMonto = new Intl.NumberFormat('es-CR', { maximumFractionDigits: 0 });
   const monto = valor => 'CRC ' + formatoMonto.format(Number(valor) || 0).replace(/\s/g, ' ');
@@ -69,7 +70,7 @@
     y -= 6;
     linea('Total: ' + monto(f.monto_total),13,true);
     linea('Forma de pago',11,true);
-    for (const m of f.metodos) linea(m.metodo_pago + ' · ' + monto(m.monto));
+    for (const m of f.metodos) linea(rotulo(m.metodo_pago) + ' · ' + monto(m.monto));
     y -= 4;
     linea('Muchas gracias por su visita',10);
     linea('Este documento es solo para verificar su consumo.',9);

@@ -49,6 +49,7 @@
       <div class="acciones"><button type="button" onclick="copiarClave()">Copiar contraseña</button><button class="principal" onclick="cerrarClave()">Listo</button></div>
     </div>
   </div>
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script><script src="/js/nav.js"></script><script src="/js/dialogos.js"></script>
   <script>
@@ -117,7 +118,7 @@
         const datos = document.createElement('div'); datos.className = 'datos';
         const nombre = document.createElement('div'); nombre.className='nombre'; nombre.textContent=u.nombre;
         const detalle = document.createElement('div'); detalle.className='detalle';
-        detalle.textContent=`${u.email} · ${u.rol} · ${u.activo ? 'Activo' : 'Inactivo'}`;
+        detalle.textContent=`${u.email} · ${rotulo(u.rol)} · ${u.activo ? 'Activo' : 'Inactivo'}`;
         datos.append(nombre,detalle); li.append(datos);
         if (u.rol !== 'dueno' && u.id !== yo.id && (yo.rol === 'dueno' || u.rol === 'mesero')) {
           const acciones = document.createElement('div'); acciones.className = 'usuarios-acciones';

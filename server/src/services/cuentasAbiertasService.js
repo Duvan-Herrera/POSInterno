@@ -10,7 +10,7 @@ async function listarCuentasAbiertas() {
         LEFT JOIN zonas z ON z.id = p.zona_id WHERE g.grupo_id = c.grupo_id), '[]'::json) AS mesas,
       COALESCE((SELECT json_agg(json_build_object('id', s.id, 'nombre', s.nombre) ORDER BY s.id)
         FROM subcuentas s WHERE s.cuenta_id = c.id), '[]'::json) AS personas,
-      COALESCE((SELECT json_agg(json_build_object('subcuenta_id', i.subcuenta_id,
+      COALESCE((SELECT json_agg(json_build_object('id', i.id, 'subcuenta_id', i.subcuenta_id,
         'plato', p.nombre, 'tamano', i.tamano, 'cantidad', i.cantidad,
         'precio_unitario', i.precio_unitario, 'estado', i.estado, 'notas', i.notas) ORDER BY i.id)
         FROM items_cuenta i JOIN platos p ON p.id = i.plato_id WHERE i.cuenta_id = c.id), '[]'::json) AS items

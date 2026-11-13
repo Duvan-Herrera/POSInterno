@@ -25,6 +25,7 @@
     </form>
     <p>Al cambiar la contraseña se cerrarán todas tus sesiones. Deberás volver a ingresar.</p>
   </main>
+  <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script><script src="/js/nav.js"></script>
   <script>
@@ -34,7 +35,7 @@
       boton.textContent=campo.type === 'password' ? 'Ver' : 'Ocultar';
     }
     apiGet('/auth/me').then((u) => {
-      document.querySelector('#identidad').textContent = `${u.nombre} · ${u.email} · ${u.rol}`;
+      document.querySelector('#identidad').textContent = `${u.nombre} · ${u.email} · ${rotulo(u.rol)}`;
       if (u.password_temporal) document.querySelector('#alerta-temporal').style.display='block';
     }).catch(() => {});
     document.querySelector('#form').addEventListener('submit', async (event) => {
