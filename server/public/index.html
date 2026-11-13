@@ -8,6 +8,7 @@
 <style>
   .acciones-mesas {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
   .acciones-mesas[hidden], #boton-plano[hidden] {display:none}
+  .agregar-punto-zona {margin-top:14px;max-width:100%;white-space:normal}
   .celda-mesa {min-width:0}
   .celda-mesa .tarjeta {height:100%;padding:10px;cursor:default;overflow-wrap:anywhere}
   .mesa-abrir {width:100%;min-height:44px;background:none;border:0;font:inherit;color:inherit;cursor:pointer;overflow-wrap:anywhere}
@@ -246,7 +247,7 @@
         });
         seccion.append(rejilla);
         if (administrador && !editandoPlano && !modoUnir) seccion.append(
-          boton('Agregar mesa o puesto', () => abrirAgregarMesa(zona,puntos)));
+          boton('Agregar mesa o puesto', () => abrirAgregarMesa(zona,puntos), 'boton secundario pequeno agregar-punto-zona'));
         contenedor.append(seccion);
       }
     }
