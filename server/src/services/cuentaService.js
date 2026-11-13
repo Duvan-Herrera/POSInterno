@@ -138,7 +138,7 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
   const precioPlato = await db.get(
     `SELECT pp.*, p.nombre AS plato_nombre
      FROM precios_plato pp JOIN platos p ON p.id = pp.plato_id
-     WHERE pp.id = $1`,
+     WHERE pp.id = $1 AND pp.disponible=1 AND p.disponible=1`,
     [precioPlatoId]
   );
   if (!precioPlato) throw new Error('Precio de plato no encontrado');

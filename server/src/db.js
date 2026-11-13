@@ -351,6 +351,9 @@ async function iniciar() {
   await ejecutarMigraciones();
   await bootstrapDueno();
   await sembrarDatosDemo();
+  const { codigoRestaurante } = require('./configRestaurante');
+  const { aplicarCatalogoCancha } = require('./catalogos/aplicarCancha');
+  if (await aplicarCatalogoCancha(codigoRestaurante, transaccion)) console.log('Catálogo de La Cancha aplicado');
 }
 
 module.exports = { db, pool, iniciar, transaccion, verificarIdentidadRestaurante };

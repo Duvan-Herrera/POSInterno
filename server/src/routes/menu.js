@@ -12,21 +12,21 @@ function tipoImagen(bytes) {
 }
 
 router.get('/categorias', async (req, res) => {
-  res.json(await db.all('SELECT * FROM categorias ORDER BY orden'));
+  res.json(await db.all('SELECT c.* FROM categorias c WHERE EXISTS (SELECT 1 FROM platos p JOIN precios_plato pp ON pp.plato_id=p.id WHERE p.categoria_id=c.id AND p.disponible=1 AND pp.disponible=1) ORDER BY c.orden,c.id'));
 });
 
 router.get('/platos', async (req, res) => {
   const platos = await db.all(
     `SELECT p.*, c.nombre AS categoria_nombre
      FROM platos p JOIN categorias c ON c.id = p.categoria_id
-     WHERE p.disponible = 1
+     WHERE p.disponible = 1 AND EXISTS (SELECT 1 FROM precios_plato pp WHERE pp.plato_id=p.id AND pp.disponible=1)
      ORDER BY c.orden, p.nombre`
   );
 
   const platosConPrecios = await Promise.all(
     platos.map(async (plato) => ({
       ...plato,
-      precios: await db.all('SELECT * FROM precios_plato WHERE plato_id = $1', [plato.id]),
+      precios: await db.all('SELECT * FROM precios_plato WHERE plato_id = $1 AND disponible=1 ORDER BY id', [plato.id]),
     }))
   );
 
