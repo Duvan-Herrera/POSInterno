@@ -354,6 +354,8 @@ async function iniciar() {
   const { codigoRestaurante } = require('./configRestaurante');
   const { aplicarCatalogoCancha } = require('./catalogos/aplicarCancha');
   if (await aplicarCatalogoCancha(codigoRestaurante, transaccion)) console.log('Catálogo de La Cancha aplicado');
+  const { aplicarCatalogoAquiEs } = require('./catalogos/aplicarAquiEs');
+  if (await aplicarCatalogoAquiEs(codigoRestaurante, transaccion)) console.log('Catálogo de Aquí Es aplicado');
 }
 
 module.exports = { db, pool, iniciar, transaccion, verificarIdentidadRestaurante };
