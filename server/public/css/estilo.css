@@ -449,3 +449,20 @@ html[data-tema] body {background:var(--duvly-fondo);min-height:100vh;}
   .filtros-ventas-admin .filtro-periodo-admin,
   .filtros-ventas-admin .filtro-aplicar-admin {grid-column:1;}
 }
+
+/* La factura y la prefactura se muestran como documentos blancos, en cualquier tema. */
+html[data-tema] :is(#modal-recibo,#modal-prefactura) :is(.modal,.recibo) {
+  background:#fff;color:#181818;color-scheme:light;
+}
+html[data-tema] :is(#modal-recibo,#modal-prefactura) .recibo {
+  border:1px solid #d1d5db;overflow-wrap:anywhere;
+}
+html[data-tema] :is(#modal-recibo,#modal-prefactura) .recibo :is(p,span,strong,h2,div) {
+  color:inherit!important;
+}
+:is(#modal-recibo,#modal-prefactura) .recibo .linea-item {gap:10px;align-items:baseline}
+:is(#modal-recibo,#modal-prefactura) .recibo .linea-item > :last-child {white-space:nowrap}
+:is(#modal-recibo,#modal-prefactura) .modal > div:last-child {flex-wrap:wrap}
+@media print {
+  html[data-tema] #modal-recibo .recibo {border:0}
+}

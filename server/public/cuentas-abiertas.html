@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Duvly · Cuentas abiertas</title>
+  <link rel="stylesheet" href="/css/estilo.css">
+  <style>
+    .abiertas-cabecera,.abiertas-acciones,.abiertas-meta {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .abiertas-cabecera h1 {margin:0}
+    .abiertas-filtro {display:grid;gap:6px;min-width:0;max-width:420px;margin:18px 0 12px}
+    .abiertas-filtro input {width:100%;min-width:0}
+    .abiertas-tarjeta {background:var(--duvly-superficie,#fff);color:var(--duvly-texto,#243143);border:1px solid var(--duvly-borde,#ddd);border-radius:12px;padding:16px;margin-bottom:12px;overflow-wrap:anywhere}
+    .abiertas-tarjeta summary {cursor:pointer;min-height:44px;line-height:1.5;font-weight:700}
+    .abiertas-tarjeta p {margin:8px 0}
+    .abiertas-grupo {border-top:1px solid var(--duvly-borde,#ddd);padding-top:10px;margin-top:12px}
+    .abiertas-grupo h2 {font-size:16px;margin:0}
+    .abiertas-grupo ul {padding-left:20px;margin:8px 0}
+    .abiertas-grupo li {padding:5px 0}
+    .abiertas-monto {white-space:nowrap;font-variant-numeric:tabular-nums}
+    .abiertas-acciones .boton {text-decoration:none}
+    #estado-abiertas {min-height:1.5em}
+  </style>
+</head>
+<body>
+  <header class="barra-superior">
+    <span class="marca">Rancho del Marisco</span>
+    <button class="menu-toggle" type="button" onclick="alternarMenu()" aria-label="Abrir menú">&#9776;</button>
+    <nav class="nav"><a href="/">Mesas</a><a href="/facturas.html">Facturas</a><a href="/reportes.html">Reportes</a></nav>
+  </header>
+  <main class="contenido">
+    <div class="abiertas-cabecera">
+      <h1>Cuentas abiertas</h1>
+      <button id="actualizar-abiertas" type="button" class="boton secundario pequeno">Actualizar</button>
+    </div>
+    <p id="local-abiertas"></p>
+    <label class="abiertas-filtro" for="buscar-abiertas">Buscar por mesa, persona o número de cuenta
+      <input id="buscar-abiertas" type="search" placeholder="Ej. Mesa 4 o Ana">
+    </label>
+    <p id="estado-abiertas" role="status"></p>
+    <section id="lista-abiertas" aria-label="Listado de cuentas abiertas"></section>
+  </main>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+  <script src="/js/api.js"></script><script src="/js/nav.js"></script>
+  <script src="/js/cuentas-abiertas.js"></script>
+</body>
+</html>

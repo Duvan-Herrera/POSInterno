@@ -77,6 +77,8 @@
       <div id="contenido-recibo"></div>
       <div class="no-imprimir" style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;">
         <button class="boton" onclick="window.print()">Imprimir</button>
+        <button class="boton secundario" id="compartir-factura" type="button" onclick="compartirFactura()">Compartir factura</button>
+        <p id="estado-compartir" role="status" style="width:100%;margin:0;font-size:13px"></p>
         <button class="boton secundario accion-si-activa" onclick="abrirAnulacion()" style="border-color:#a32d2d; color:#a32d2d;">Anular factura por completo</button>
         <button class="boton secundario" onclick="cerrarRecibo()">Cerrar</button>
       </div>
@@ -110,8 +112,45 @@
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
   <script src="/js/dialogos.js"></script>
+  <script src="/js/factura-pdf.js"></script>
   <script>
     let facturaActual = null;
+    let pdfFactura = null;
+    let consultaFactura = 0;
+
+    async function compartirFactura() {
+      const archivo = pdfFactura;
+      if (!archivo) return;
+      const boton = document.getElementById('compartir-factura');
+      const estado = document.getElementById('estado-compartir');
+      estado.textContent = '';
+      boton.disabled = true;
+      const datos = {files:[archivo]};
+      try {
+        if (typeof navigator.share === 'function' && navigator.canShare?.(datos)) {
+          try {
+            await navigator.share(datos);
+            return;
+          } catch (error) {
+            if (error.name === 'AbortError') return;
+          }
+        }
+        if (pdfFactura !== archivo) return;
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = archivo.name;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        estado.textContent = 'PDF listo para adjuntar en WhatsApp Web o enviarlo por otro medio.';
+      } catch {
+        if (pdfFactura === archivo) estado.textContent = 'No se pudo compartir. Podés usar Imprimir y guardar como PDF.';
+      } finally {
+        if (pdfFactura === archivo) boton.disabled = false;
+      }
+    }
 
     // Fuerza el formato dd/mm/aaaa sin depender de la configuración regional de Windows
     function enmascararFecha(input) {
@@ -175,8 +214,25 @@
     }
 
     async function verRecibo(numero) {
-      const f = await apiGet(`/facturas/${numero}`);
+      const consulta = ++consultaFactura;
+      const f = await apiGet(`/facturas/${encodeURIComponent(numero)}`);
+      if (consulta !== consultaFactura) return;
       facturaActual = numero;
+      pdfFactura = null;
+      const compartir = document.getElementById('compartir-factura');
+      const estadoCompartir = document.getElementById('estado-compartir');
+      estadoCompartir.textContent = '';
+      try {
+        const pdf = window.DuvlyFacturaPDF.crear(f,
+          window.DUVLY_RESTAURANTE?.nombre || 'Rancho del Marisco', fechaALegible(f.fecha));
+        const identificador = String(f.numero_factura).replace(/[^a-z0-9_-]/gi, '-');
+        pdfFactura = new File([pdf], 'Factura-' + identificador + '.pdf', {type:'application/pdf'});
+      } catch {
+        estadoCompartir.textContent = 'No se pudo preparar el archivo. Podés usar Imprimir y guardar como PDF.';
+      }
+      compartir.disabled = !pdfFactura;
+      compartir.textContent = pdfFactura && typeof navigator.share === 'function' &&
+        navigator.canShare?.({files:[pdfFactura]}) ? 'Compartir factura' : 'Descargar PDF';
 
       const nombresClientes = [...new Set(f.items.map((i) => i.subcuenta_nombre).filter(Boolean))];
 
@@ -235,6 +291,8 @@
     function cerrarRecibo() {
       document.getElementById('modal-recibo').style.display = 'none';
       facturaActual = null;
+      pdfFactura = null;
+      consultaFactura++;
     }
 
     function abrirAnulacion() {

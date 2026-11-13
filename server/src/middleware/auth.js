@@ -30,7 +30,7 @@ function protegerPaginas(req, res, next) {
     return buscarSesion(cookies(req)).then((usuario) => {
       if (!usuario) return res.redirect('/login.html');
       if (usuario.password_temporal && req.path !== '/mi-cuenta.html') return res.redirect('/mi-cuenta.html');
-      if (usuario.rol === 'dueno' && ['/', '/index.html', '/cuenta.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(req.path)) {
+      if (usuario.rol === 'dueno' && ['/', '/index.html', '/cuenta.html', '/cuentas-abiertas.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(req.path)) {
         return res.redirect('/restaurantes.html');
       }
       if (usuario.rol !== 'dueno' && ['/restaurantes.html', '/reporte-dueno.html'].includes(req.path)) {

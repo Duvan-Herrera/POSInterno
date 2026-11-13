@@ -38,6 +38,18 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
       const reportes = document.createElement('a'); reportes.href = '/reporte-dueno.html';
       reportes.textContent = 'Reportes'; nav.appendChild(reportes);
     }
+    if (['administrador', 'mesero'].includes(user.rol)) {
+      const abiertas = document.createElement('a');
+      abiertas.href = '/cuentas-abiertas.html';
+      abiertas.textContent = 'Cuentas abiertas';
+      if (location.pathname === abiertas.getAttribute('href')) {
+        abiertas.classList.add('activo');
+        abiertas.setAttribute('aria-current', 'page');
+      }
+      const principal = nav.querySelector('a[href="/"]');
+      if (principal) principal.after(abiertas);
+      else nav.prepend(abiertas);
+    }
     const cuenta = document.createElement('a');
     cuenta.href = '/mi-cuenta.html';
     cuenta.textContent = 'Mi cuenta';

@@ -43,6 +43,14 @@ app.get('/api/restaurantes-disponibles', (req, res) => {
       actual:o.nombre === restaurante.nombre, url };
   }));
 });
+app.get('/api/cuentas-abiertas', permitir('administrador', 'mesero'), async (req, res, next) => {
+  try {
+    const { listarCuentasAbiertas } = require('./services/cuentasAbiertasService');
+    const cuentas = await listarCuentasAbiertas();
+    res.json({ cuentas, puedeGestionar: true });
+  } catch (err) { next(err); }
+});
+
 app.use('/api', (req, res, next) => {
   const path = req.path;
   const admin = () => permitir('administrador', 'dueno')(req, res, next);

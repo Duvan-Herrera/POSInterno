@@ -8,15 +8,12 @@
   <style>
     .owner-metric {display:grid;gap:6px;}
     .owner-metric .label {font-size:13px;color:#8490a0;font-weight:600;}
-    .owner-metric strong {font-size:32px;color:#243246;letter-spacing:-1px;}
+    .owner-metric strong {font-size:clamp(20px,6vw,32px);white-space:nowrap;color:#243246;letter-spacing:-1px;}
     .owner-metric .hint {font-size:12px;color:#9ba6b3;}
-    .owner-toolbar {display:flex;gap:8px;flex-wrap:wrap;margin:23px 0;}
-    .owner-toolbar button {border:1px solid #dce3eb;background:#fff;border-radius:10px;padding:11px 19px;font:inherit;font-size:14px;color:#58667a;font-weight:700;cursor:pointer}
-    .owner-toolbar button.activo {background:#354459;color:#fff;border-color:#354459;}
-    .owner-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:17px;}
-    .owner-columns {display:grid;grid-template-columns:1.1fr .9fr;gap:18px;margin-top:18px;}
+    .owner-summary {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:17px;}
+    .owner-columns {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;margin-top:18px;}
     .owner-list {list-style:none;margin:0;padding:0;display:grid;gap:13px;}
-    .owner-list li {display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:1px solid #edf0f4;padding-bottom:12px;color:#506075;font-size:14px;}
+    .owner-list li {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere;gap:14px;border-bottom:1px solid #edf0f4;padding-bottom:12px;color:#506075;font-size:14px;}
     .owner-list li strong {color:#26364b;white-space:nowrap;}
     .owner-subtitle {font-size:13px;color:#7b8798;margin:-5px 0 20px;}
     #error-reporte {color:#b64545;font-size:14px;min-height:18px;}
@@ -33,23 +30,37 @@
       <h1 class="owner-title">Reportes del restaurante</h1>
       <p class="owner-lead" id="nombre-local">Consultando datos de la instalación actual...</p>
     </div>
-    <div class="owner-toolbar" role="group" aria-label="Período de ventas">
-      <button class="activo" data-periodo="dia">Hoy</button>
-      <button data-periodo="semana">Esta semana</button>
-      <button data-periodo="mes">Este mes</button>
+    <div class="filtros-ventas-admin">
+      <label class="filtro-periodo-admin" for="periodo-ventas-dueno">Período
+        <select id="periodo-ventas-dueno" onchange="cambiarPeriodoVentas()">
+          <option value="hoy">Hoy</option>
+          <option value="ayer">Ayer</option>
+          <option value="7dias">Últimos 7 días</option>
+          <option value="30dias">Últimos 30 días</option>
+          <option value="mes" selected>Mes actual</option>
+          <option value="anterior">Mes anterior</option>
+          <option value="personalizado">Rango personalizado</option>
+        </select>
+      </label>
+      <label for="rango-desde">Desde
+        <input type="date" id="rango-desde" onchange="seleccionarPeriodoPersonalizado()" />
+      </label>
+      <label for="rango-hasta">Hasta
+        <input type="date" id="rango-hasta" onchange="seleccionarPeriodoPersonalizado()" />
+      </label>
+      <button class="boton pequeno filtro-aplicar-admin" onclick="cargar()">Aplicar filtros</button>
     </div>
     <p id="error-reporte" role="alert"></p>
     <section class="owner-summary" aria-label="Resumen">
-      <div class="owner-panel owner-metric"><span class="label">Ventas totales</span><strong id="total">—</strong><span class="hint">Facturas activas del período</span></div>
-      <div class="owner-panel owner-metric"><span class="label">Facturas emitidas</span><strong id="facturas">—</strong><span class="hint">Sin facturas anuladas</span></div>
-      <div class="owner-panel owner-metric"><span class="label">Promedio por factura</span><strong id="promedio">—</strong><span class="hint">Ventas ÷ facturas</span></div>
+      <div class="owner-panel owner-metric"><span class="label">Total vendido</span><strong id="total">—</strong><span class="hint">Facturas activas del período</span></div>
+      <div class="owner-panel owner-metric"><span class="label">Ventas</span><strong id="facturas">—</strong><span class="hint">Sin facturas anuladas</span></div>
     </section>
     <div class="owner-columns">
       <section class="owner-panel"><h2>Productos más vendidos</h2><p class="owner-subtitle">Según unidades vendidas</p><ul class="owner-list" id="productos"></ul></section>
       <section class="owner-panel"><h2>Métodos de pago</h2><p class="owner-subtitle">Distribución del período</p><ul class="owner-list" id="metodos"></ul></section>
     </div>
   </main>
-  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script>
+  <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script><script src="/js/api.js"></script>
   <script>
     document.querySelector('#nombre-local').textContent = `${window.DUVLY_RESTAURANTE?.nombre || 'Restaurante'} · Los datos corresponden únicamente a este negocio.`;
     const crc = new Intl.NumberFormat('es-CR', { style:'currency', currency:'CRC', maximumFractionDigits:0 });
@@ -63,23 +74,70 @@
         li.append(label,valor); lista.append(li);
       }
     }
-    async function cargar(periodo) {
+    // Usar la fecha de Costa Rica para evitar cambios de día por la zona horaria del dispositivo.
+    function fechaHoyCostaRica() {
+      const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone:'America/Costa_Rica', year:'numeric', month:'2-digit', day:'2-digit'
+      }).formatToParts(new Date()).map(p => [p.type,p.value]));
+      return `${partes.year}-${partes.month}-${partes.day}`;
+    }
+    function fechaIsoUTC(fecha) { return fecha.toISOString().slice(0,10); }
+    function cambiarPeriodoVentas() {
+      const periodo = document.getElementById('periodo-ventas-dueno').value;
+      if (periodo === 'personalizado') {
+        document.getElementById('rango-desde').focus();
+        return;
+      }
+      const hoy = fechaHoyCostaRica();
+      const fecha = new Date(`${hoy}T12:00:00Z`);
+      let desde = hoy;
+      let hasta = hoy;
+      if (periodo === 'ayer') {
+        fecha.setUTCDate(fecha.getUTCDate() - 1);
+        desde = hasta = fechaIsoUTC(fecha);
+      } else if (periodo === '7dias' || periodo === '30dias') {
+        fecha.setUTCDate(fecha.getUTCDate() - (periodo === '7dias' ? 6 : 29));
+        desde = fechaIsoUTC(fecha);
+      } else if (periodo === 'mes') {
+        desde = `${hoy.slice(0,7)}-01`;
+      } else if (periodo === 'anterior') {
+        fecha.setUTCDate(1);
+        fecha.setUTCMonth(fecha.getUTCMonth() - 1);
+        desde = fechaIsoUTC(fecha);
+        fecha.setUTCMonth(fecha.getUTCMonth() + 1);
+        fecha.setUTCDate(0);
+        hasta = fechaIsoUTC(fecha);
+      }
+      document.getElementById('rango-desde').value = desde;
+      document.getElementById('rango-hasta').value = hasta;
+      cargar();
+    }
+    function seleccionarPeriodoPersonalizado() {
+      document.getElementById('periodo-ventas-dueno').value = 'personalizado';
+    }
+    let consulta = 0;
+    async function cargar() {
+      const actual = ++consulta;
+      const inicio = document.getElementById('rango-desde').value;
+      const fin = document.getElementById('rango-hasta').value;
       document.querySelector('#error-reporte').textContent='';
-      document.querySelectorAll('[data-periodo]').forEach((b) => b.classList.toggle('activo', b.dataset.periodo===periodo));
+      for (const id of ['total','facturas']) document.getElementById(id).textContent='—';
+      for (const id of ['productos','metodos']) document.getElementById(id).replaceChildren();
+      if (!inicio || !fin || fin < inicio) {
+        document.querySelector('#error-reporte').textContent='Seleccioná un rango de fechas válido.';
+        return;
+      }
       try {
-        const response=await fetch(`/api/reportes/ventas?periodo=${periodo}`);
-        if (!response.ok) throw new Error('No fue posible cargar los reportes');
-        const r=await response.json();
+        const r = await apiGet('/reportes/ventas-rango?' + new URLSearchParams({inicio, fin}));
+        if (actual !== consulta) return;
         const total=Number(r.total_vendido)||0, cantidad=Number(r.numero_facturas)||0;
         document.querySelector('#total').textContent=crc.format(total);
         document.querySelector('#facturas').textContent=entero.format(cantidad);
-        document.querySelector('#promedio').textContent=crc.format(cantidad?total/cantidad:0);
         llenarLista('productos',r.platosMasVendidos,{label:(x)=>x.nombre,valor:(x)=>`${entero.format(x.unidades)} uds.`});
         llenarLista('metodos',r.porMetodoPago,{label:(x)=>x.metodo_pago,valor:(x)=>crc.format(Number(x.total)||0)});
-      } catch(e) { document.querySelector('#error-reporte').textContent=e.message; }
+      } catch(e) { if (actual === consulta) document.querySelector('#error-reporte').textContent=e.message; }
     }
-    document.querySelectorAll('[data-periodo]').forEach((b) => b.addEventListener('click',()=>cargar(b.dataset.periodo)));
-    cargar('dia');
+    cambiarPeriodoVentas();
   </script>
 </body>
 </html>
