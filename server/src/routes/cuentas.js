@@ -32,8 +32,9 @@ router.post('/cuentas/:id/subcuentas', async (req, res) => {
   const { nombre } = req.body;
   if (!nombre) return res.status(400).json({ error: 'nombre es obligatorio' });
   try {
-    await cuentaService.crearSubcuenta(Number(req.params.id), nombre);
-    res.status(201).json(await cuentaService.obtenerCuenta(Number(req.params.id)));
+    const subcuentaCreadaId = await cuentaService.crearSubcuenta(Number(req.params.id), nombre);
+    const cuenta = await cuentaService.obtenerCuenta(Number(req.params.id));
+    res.status(201).json({ ...cuenta, subcuentaCreadaId });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

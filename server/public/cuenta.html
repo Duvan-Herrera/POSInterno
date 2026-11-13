@@ -41,6 +41,11 @@
   .recibo hr { border:none; border-top:1px dashed #b4a37c; margin:12px 0; }
   .recibo .linea-item { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:4px; gap:8px; }
   .menu-catalogo {position:sticky;top:12px;z-index:3;min-width:0;padding:8px;background:var(--duvly-fondo,#f7f1e3);border:1px solid var(--duvly-borde,#ddd);border-radius:10px;}
+  .aviso-pedido {position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 32px);padding:10px 14px;border-radius:8px;color:#fff;background:#24533b;box-shadow:0 2px 8px #0003;pointer-events:none;}
+  .aviso-pedido[data-tipo="error"] {background:#992b28;}
+  .aviso-pedido[data-tipo="pendiente"] {background:#394551;}
+  .aviso-pedido:empty {padding:0;box-shadow:none;}
+  [data-agregar-item]:disabled {opacity:.65;cursor:wait;}
   .menu-catalogo label {display:block;font-size:13px;font-weight:700;margin-bottom:6px;}
   .menu-catalogo input {width:100%;min-width:0;padding:8px;font-size:16px;}
   .menu-catalogo .sidebar-categorias {margin-top:8px;max-height:96px;overflow:auto;}
@@ -113,7 +118,7 @@
         <div class="seccion-titulo">Personas en la mesa</div>
         <div style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input type="text" id="nombre-persona" placeholder="Nombre (ej. Juan)" style="width:160px;" onkeydown="if(event.key==='Enter') agregarPersona()">
-          <button class="boton secundario pequeno" onclick="agregarPersona()">Agregar persona</button>
+          <button class="boton secundario pequeno" id="btn-agregar-persona" onclick="agregarPersona()">Agregar persona</button>
           <span style="font-size:14px; color:#7a6650;">Viendo / agregando a:</span>
           <select id="select-subcuenta" onchange="cambiarFiltroPersona()"></select>
         </div>
@@ -121,7 +126,7 @@
         <div class="seccion-titulo">Agregar al pedido</div>
         <div class="layout-pedido">
           <div class="menu-catalogo">
-            <label for="buscar-plato">Buscar platos</label>
+            <label for="buscar-plato">Buscar platos o bebidas</label>
             <input type="search" id="buscar-plato" placeholder="Ej. Ceviche" oninput="buscarPlatos()">
             <div class="sidebar-categorias" id="sidebar-categorias"></div>
           </div>
@@ -173,6 +178,7 @@
     </div>
   </div>
 
+  <div id="aviso-pedido" class="aviso-pedido" role="status" aria-live="polite" aria-atomic="true"></div>
   <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
@@ -186,6 +192,22 @@
     let categoriaActiva = null;
     let filtroPersona = 'todos'; // 'todos' | '' (general) | id numérico de una persona
     let cuentaActual = null;
+    let editandoPedido = false;
+    let revisionCuenta = 0;
+    let temporizadorAviso;
+    function avisoPedido(mensaje, tipo) {
+      clearTimeout(temporizadorAviso);
+      const aviso = document.getElementById('aviso-pedido');
+      aviso.dataset.tipo = tipo;
+      aviso.textContent = mensaje;
+      if (tipo === 'ok') temporizadorAviso = setTimeout(() => { aviso.textContent = ''; }, 2300);
+    }
+
+    function bloquearEdicionPedido(bloquear) {
+      editandoPedido = bloquear;
+      document.querySelectorAll('[data-agregar-item], #select-subcuenta, #btn-agregar-persona')
+        .forEach(control => { control.disabled = bloquear; });
+    }
 
     let salidaProcesada = false;
     async function volverMesas(event) {
@@ -236,21 +258,31 @@
     }
 
     async function cargar() {
+      const revision = ++revisionCuenta;
+      try {
+        const [cuenta, listaCategorias, listaPlatos] = await Promise.all([
+          apiGet(`/cuentas/${cuentaId}`), apiGet('/categorias'), apiGet('/platos'),
+        ]);
+        if (revision !== revisionCuenta) return;
+        categorias = listaCategorias;
+        platos = listaPlatos;
+        if (!categoriaActiva) categoriaActiva = categorias[0]?.id;
+        renderizarChips();
+        renderizarPlatos();
+        aplicarCuenta(cuenta);
+      } catch (err) {
+        if (revision === revisionCuenta) avisoPedido('No se pudo cargar la cuenta: ' + err.message, 'error');
+      }
+    }
+
+    function aplicarCuenta(cuenta) {
       // Guarda qué items estaban seleccionados antes de recargar, para no perder
       // la selección al ajustar un precio, quitar un item, etc.
       const seleccionadosAntes = Array.from(
         document.querySelectorAll('.chk-item:checked')
       ).map((c) => Number(c.value));
 
-      const [cuenta, listaCategorias, listaPlatos] = await Promise.all([
-        apiGet(`/cuentas/${cuentaId}`),
-        apiGet('/categorias'),
-        apiGet('/platos'),
-      ]);
-      categorias = listaCategorias;
-      platos = listaPlatos;
       cuentaActual = cuenta;
-      if (!categoriaActiva) categoriaActiva = categorias[0]?.id;
 
       document.getElementById('titulo-cuenta').textContent =
         cuenta.puntos.map((p) => p.etiqueta).join(' + ');
@@ -277,11 +309,9 @@
       selectSubcuenta.innerHTML =
         '<option value="todos">Todos (ver toda la mesa)</option>' +
         '<option value="">General (sin asignar)</option>' +
-        personasActivas.map((s) => `<option value="${s.id}">${s.nombre}</option>`).join('');
+        personasActivas.map((s) => `<option value="${s.id}">${escapar(s.nombre)}</option>`).join('');
       selectSubcuenta.value = String(filtroPersona);
 
-      renderizarChips();
-      renderizarPlatos();
       renderizarItems(cuenta, personasActivas);
       actualizarSaldoMostrado(cuenta);
 
@@ -292,6 +322,7 @@
     }
 
     function cambiarFiltroPersona() {
+      if (!cuentaActual) return;
       const valor = document.getElementById('select-subcuenta').value;
       filtroPersona = valor === 'todos' || valor === '' ? valor : Number(valor);
       const personasActivas = cuentaActual.subcuentas.filter((s) => {
@@ -357,9 +388,9 @@
 
     function renderizarPlatos() {
       const contenedor = document.getElementById('grid-platos');
-      const busqueda = buscarTexto(document.getElementById('buscar-plato').value);
+      const busqueda = normalizarBusquedaMenu(document.getElementById('buscar-plato').value);
       const platosCategoria = platos.filter(p => busqueda
-        ? buscarTexto(p.nombre).includes(busqueda)
+        ? coincideBusquedaMenu(p.nombre, busqueda)
         : p.categoria_id === categoriaActiva);
 
       contenedor.innerHTML = platosCategoria
@@ -381,7 +412,7 @@
                     <span class="stepper-valor" id="cant-${plato.id}">${cantidadesPorPlato[plato.id]}</span>
                     <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, 1)">+</button>
                   </div>
-                  <button class="boton-agregar-plato" onclick="agregarConCantidad(${precio.id}, ${plato.id})">Agregar a la cuenta</button>
+                  <button class="boton-agregar-plato" data-agregar-item ${editandoPedido ? 'disabled' : ''} onclick="agregarConCantidad(${precio.id}, ${plato.id})">Agregar a la cuenta</button>
                 </div>
               </div>`;
           }
@@ -400,7 +431,7 @@
                   ${plato.precios
                     .map(
                       (precio) =>
-                        `<button onclick="agregarConCantidad(${precio.id}, ${plato.id})">${rotulo(precio.tamano)}<br>₡${formatoMoneda(precio.precio)}</button>`
+                        `<button data-agregar-item ${editandoPedido ? 'disabled' : ''} onclick="agregarConCantidad(${precio.id}, ${plato.id})">${rotulo(precio.tamano)}<br>₡${formatoMoneda(precio.precio)}</button>`
                     )
                     .join('')}
                 </div>
@@ -420,30 +451,31 @@
     }
 
     async function agregarConCantidad(precioPlatoId, platoId) {
+      if (editandoPedido || !cuentaActual) return;
       const cantidad = cantidadesPorPlato[platoId] || 1;
-
-      const plato = platos.find((p) => p.id === platoId);
-      const precio = plato?.precios.find((pr) => pr.id === precioPlatoId);
-      const etiquetaTamano = precio && precio.tamano !== 'único' ? ` (${precio.tamano})` : '';
-      const nombreCompleto = plato ? `${plato.nombre}${etiquetaTamano}` : 'este plato';
-
-      const confirmado = await confirmarAccion(
-        `¿Seguro que quieres agregar ${cantidad} ${nombreCompleto}?`,
-        'Sí, agregar'
-      );
-      if (!confirmado) return;
-
-      const subcuenta_id =
-        filtroPersona === 'todos' || filtroPersona === '' ? null : filtroPersona;
-
-      await apiPost(`/cuentas/${cuentaId}/items`, {
-        precio_plato_id: precioPlatoId,
-        cantidad,
-        subcuenta_id,
-      });
-
-      cantidadesPorPlato[platoId] = 1;
-      cargar();
+      const plato = platos.find(p => p.id === platoId);
+      const precio = plato?.precios.find(p => p.id === precioPlatoId);
+      if (!precio) return;
+      const personaId = typeof filtroPersona === 'number' ? filtroPersona : null;
+      const destino = cuentaActual.subcuentas.find(p => p.id === personaId)?.nombre || 'General';
+      const nombre = precio.tamano === 'único' ? plato.nombre : `${plato.nombre} (${precio.tamano})`;
+      bloquearEdicionPedido(true);
+      avisoPedido(`Agregando ${cantidad} × ${nombre}…`, 'pendiente');
+      try {
+        const cuenta = await apiPost(`/cuentas/${cuentaId}/items`, {
+          precio_plato_id: precioPlatoId, cantidad, subcuenta_id: personaId,
+        });
+        ++revisionCuenta;
+        aplicarCuenta(cuenta);
+        cantidadesPorPlato[platoId] = 1;
+        const contador = document.getElementById(`cant-${platoId}`);
+        if (contador) contador.textContent = '1';
+        avisoPedido(`Agregado a ${destino}: ${cantidad} × ${nombre}`, 'ok');
+      } catch (err) {
+        avisoPedido(`No se pudo agregar ${nombre}: ${err.message}`, 'error');
+      } finally {
+        bloquearEdicionPedido(false);
+      }
     }
 
     function nombreItem(item) {
@@ -494,7 +526,7 @@
           const itemsPersona = pendientes.filter((i) => i.subcuenta_id === persona.id);
           if (itemsPersona.length === 0) continue;
           const subtotal = itemsPersona.reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
-          html += `<div style="font-size:14px; font-weight:700; margin:14px 0 6px; color:#4a3324;">${persona.nombre} · ₡${formatoMoneda(subtotal)}</div>`;
+          html += `<div style="font-size:14px; font-weight:700; margin:14px 0 6px; color:#4a3324;">${escapar(persona.nombre)} · ₡${formatoMoneda(subtotal)}</div>`;
           html += itemsPersona.map((i) => filaItem(i)).join('');
         }
         const itemsGenerales = pendientes.filter((i) => !i.subcuenta_id);
@@ -512,11 +544,24 @@
     }
 
     async function agregarPersona() {
-      const nombre = document.getElementById('nombre-persona').value.trim();
+      if (editandoPedido || !cuentaActual) return;
+      const campo = document.getElementById('nombre-persona');
+      const nombre = campo.value.trim();
       if (!nombre) return;
-      await apiPost(`/cuentas/${cuentaId}/subcuentas`, { nombre });
-      document.getElementById('nombre-persona').value = '';
-      cargar();
+      bloquearEdicionPedido(true);
+      avisoPedido('Agregando persona…', 'pendiente');
+      try {
+        const cuenta = await apiPost(`/cuentas/${cuentaId}/subcuentas`, { nombre });
+        ++revisionCuenta;
+        filtroPersona = cuenta.subcuentaCreadaId;
+        aplicarCuenta(cuenta);
+        campo.value = '';
+        avisoPedido(`Ahora agregando a ${nombre}`, 'ok');
+      } catch (err) {
+        avisoPedido('No se pudo agregar la persona: ' + err.message, 'error');
+      } finally {
+        bloquearEdicionPedido(false);
+      }
     }
 
     async function ajustarPrecio(itemId, precioActual) {
