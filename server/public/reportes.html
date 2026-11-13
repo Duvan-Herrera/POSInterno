@@ -28,11 +28,25 @@
 
   <div class="contenido">
     <div class="seccion-titulo">Análisis de ventas</div>
-    <div class="fila" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
-      <label>Desde <input type="date" id="rango-desde" style="display:block;max-width:100%;margin-top:5px" /></label>
-      <label>Hasta <input type="date" id="rango-hasta" style="display:block;max-width:100%;margin-top:5px" /></label>
-      <button class="boton pequeno" onclick="cargarVentasRango()">Aplicar filtros</button>
-      <button class="boton secundario pequeno" onclick="rangoMesActual()">Mes actual</button>
+    <div class="filtros-ventas-admin">
+      <label class="filtro-periodo-admin" for="periodo-ventas-admin">Período
+        <select id="periodo-ventas-admin" onchange="cambiarPeriodoVentas()">
+          <option value="hoy">Hoy</option>
+          <option value="ayer">Ayer</option>
+          <option value="7dias">Últimos 7 días</option>
+          <option value="30dias">Últimos 30 días</option>
+          <option value="mes" selected>Mes actual</option>
+          <option value="anterior">Mes anterior</option>
+          <option value="personalizado">Rango personalizado</option>
+        </select>
+      </label>
+      <label for="rango-desde">Desde
+        <input type="date" id="rango-desde" onchange="seleccionarPeriodoPersonalizado()" />
+      </label>
+      <label for="rango-hasta">Hasta
+        <input type="date" id="rango-hasta" onchange="seleccionarPeriodoPersonalizado()" />
+      </label>
+      <button class="boton pequeno filtro-aplicar-admin" onclick="cargarVentasRango()">Aplicar filtros</button>
     </div>
     <div id="resumen-ventas"></div>
     <div id="metodos-rango"></div>
@@ -71,13 +85,46 @@
   <script src="/js/nav.js"></script>
   <script src="/js/dialogos.js"></script>
   <script>
-    function rangoMesActual() {
-      const ahora = new Date();
-      const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Costa_Rica',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(ahora).map(p=>[p.type,p.value]));
-      const fechaCR = `${partes.year}-${partes.month}-${partes.day}`;
-      document.getElementById('rango-desde').value = `${fechaCR.slice(0,7)}-01`;
-      document.getElementById('rango-hasta').value = fechaCR;
+    // Usar la fecha de Costa Rica para evitar cambios de día por la zona horaria del dispositivo.
+    function fechaHoyCostaRica() {
+      const partes = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone:'America/Costa_Rica', year:'numeric', month:'2-digit', day:'2-digit'
+      }).formatToParts(new Date()).map(p => [p.type,p.value]));
+      return `${partes.year}-${partes.month}-${partes.day}`;
+    }
+    function fechaIsoUTC(fecha) { return fecha.toISOString().slice(0,10); }
+    function cambiarPeriodoVentas() {
+      const periodo = document.getElementById('periodo-ventas-admin').value;
+      if (periodo === 'personalizado') {
+        document.getElementById('rango-desde').focus();
+        return;
+      }
+      const hoy = fechaHoyCostaRica();
+      const fecha = new Date(`${hoy}T12:00:00Z`);
+      let desde = hoy;
+      let hasta = hoy;
+      if (periodo === 'ayer') {
+        fecha.setUTCDate(fecha.getUTCDate() - 1);
+        desde = hasta = fechaIsoUTC(fecha);
+      } else if (periodo === '7dias' || periodo === '30dias') {
+        fecha.setUTCDate(fecha.getUTCDate() - (periodo === '7dias' ? 6 : 29));
+        desde = fechaIsoUTC(fecha);
+      } else if (periodo === 'mes') {
+        desde = `${hoy.slice(0,7)}-01`;
+      } else if (periodo === 'anterior') {
+        fecha.setUTCDate(1);
+        fecha.setUTCMonth(fecha.getUTCMonth() - 1);
+        desde = fechaIsoUTC(fecha);
+        fecha.setUTCMonth(fecha.getUTCMonth() + 1);
+        fecha.setUTCDate(0);
+        hasta = fechaIsoUTC(fecha);
+      }
+      document.getElementById('rango-desde').value = desde;
+      document.getElementById('rango-hasta').value = hasta;
       cargarVentasRango();
+    }
+    function seleccionarPeriodoPersonalizado() {
+      document.getElementById('periodo-ventas-admin').value = 'personalizado';
     }
     async function cargarVentasRango() {
       const inicio = document.getElementById('rango-desde').value;
@@ -291,7 +338,7 @@
       }
     }
 
-    rangoMesActual();
+    cambiarPeriodoVentas();
     cargarConfigs();
   </script>
 </body>

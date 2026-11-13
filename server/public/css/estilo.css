@@ -426,3 +426,26 @@ html[data-tema] body {background:var(--duvly-fondo);min-height:100vh;}
   #resumen-ventas .resumen-ventas-simple {grid-template-columns:minmax(0,1fr);}
   #resumen-ventas .resumen-ventas-cantidad {font-size:25px;}
 }
+
+/* Fase 17: filtros de período para reportes del administrador. */
+.filtros-ventas-admin {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+  align-items:end;
+  gap:12px;
+  margin-bottom:16px;
+}
+.filtros-ventas-admin label {display:flex;flex-direction:column;gap:6px;min-width:0;font-weight:600;}
+.filtros-ventas-admin input,
+.filtros-ventas-admin select {box-sizing:border-box;width:100%;min-width:0;max-width:100%;font:inherit;}
+.filtros-ventas-admin .filtro-aplicar-admin {white-space:nowrap;min-height:44px;}
+@media(max-width:760px) {
+  .filtros-ventas-admin {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .filtros-ventas-admin .filtro-periodo-admin {grid-column:1/-1;}
+  .filtros-ventas-admin .filtro-aplicar-admin {grid-column:1/-1;width:100%;}
+}
+@media(max-width:360px) {
+  .filtros-ventas-admin {grid-template-columns:minmax(0,1fr);}
+  .filtros-ventas-admin .filtro-periodo-admin,
+  .filtros-ventas-admin .filtro-aplicar-admin {grid-column:1;}
+}
