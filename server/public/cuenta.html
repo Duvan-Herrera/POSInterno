@@ -94,6 +94,9 @@
     .sidebar-categorias {flex-direction:column;max-height:calc(100dvh - 142px);overflow:auto;}
   }
 </style>
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/app-icon.png">
+  <script src="/js/pwa.js" defer></script>
 </head>
 <body>
   <div class="barra-superior">
@@ -136,6 +139,11 @@
       <div class="col-derecha">
         <div class="seccion-titulo" style="margin-top:0;">Pedido actual</div>
         <div id="lista-items"></div>
+        <div style="margin-top:12px">
+          <button type="button" class="boton secundario" id="preparar-mesa-offline" disabled>Preparar esta mesa para uso offline</button>
+          <p id="estado-offline" role="status"></p>
+          <a href="/contingencia.html" id="ir-offline" hidden>Tomar pedidos en contingencia</a>
+        </div>
 
         <div class="fila saldo-cuenta">
           <span id="etiqueta-saldo">Saldo pendiente</span>
@@ -183,6 +191,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
   <script src="/js/dialogos.js"></script>
+  <script src="/js/contingencia-db.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const cuentaId = params.get('id');
@@ -208,10 +217,41 @@
         .forEach(control => { control.disabled = bloquear; });
     }
 
+    const offline = window.DuvlyContingencia;
+    const botonOffline = document.getElementById('preparar-mesa-offline');
+    const enlaceOffline = document.getElementById('ir-offline');
+    const estadoOffline = document.getElementById('estado-offline');
+    let mesaPreparada = null;
+    let intentoPreparar = false;
+    let verificarPreparacion = Boolean(offline);
+    async function mostrarOffline() {
+      if (!offline) return;
+      try {
+        const turno = await offline.estado();
+        const mesa = turno?.mesas[cuentaId];
+        mesaPreparada = mesa?.apertura === cuentaActual?.fecha_apertura ? mesa : null;
+        enlaceOffline.hidden = !mesaPreparada;
+        if (mesaPreparada) {
+          enlaceOffline.href = '/contingencia.html?mesa=' + encodeURIComponent(cuentaId);
+          estadoOffline.textContent = 'Modo offline listo para esta mesa en esta tablet.';
+        }
+      } finally { verificarPreparacion = false; }
+    }
+    botonOffline.onclick = async () => {
+      if (!offline || !cuentaActual) return;
+      botonOffline.disabled = true;
+      intentoPreparar = true;
+      try {
+        await offline.preparar(cuentaActual, platos);
+        await mostrarOffline();
+      } catch (err) { estadoOffline.textContent = err.message; }
+      finally { botonOffline.disabled = false; intentoPreparar = false; }
+    };
     let salidaProcesada = false;
     async function volverMesas(event) {
       event.preventDefault();
       salidaProcesada = true;
+      if (mesaPreparada || intentoPreparar || verificarPreparacion) { window.location.href = '/'; return false; }
       try {
         await apiPost(`/cuentas/${cuentaId}/cerrar-vacia`, {});
         window.location.href = '/';
@@ -224,7 +264,7 @@
     // También cubre atrás del navegador o cerrar la pestaña. El servidor
     // comprueba dentro de una transacción que no existan platos ni pagos.
     window.addEventListener('pagehide', () => {
-      if (!salidaProcesada && cuentaId) {
+      if (!salidaProcesada && cuentaId && !mesaPreparada && !verificarPreparacion && !intentoPreparar) {
         fetch(`/api/cuentas/${cuentaId}/cerrar-vacia`, {
           method: 'POST', keepalive: true,
         }).catch(() => {});
@@ -269,6 +309,10 @@
         renderizarChips();
         renderizarPlatos();
         aplicarCuenta(cuenta);
+        if (offline) {
+          botonOffline.disabled = cuenta.estado !== 'abierta';
+          mostrarOffline().catch(() => { estadoOffline.textContent = 'Almacenamiento offline no disponible.'; });
+        }
       } catch (err) {
         if (revision === revisionCuenta) avisoPedido('No se pudo cargar la cuenta: ' + err.message, 'error');
       }
@@ -621,7 +665,19 @@
       document.querySelectorAll('.chk-item').forEach((c) => (c.checked = true));
     }
 
-    function abrirModalPago() {
+    async function pedidosPorRevisar() {
+      if (!offline || !cuentaActual || !('indexedDB' in window)) return false;
+      try {
+        const lista = await offline.listar();
+        if (!lista.some(o => o.cuentaId === Number(cuentaId) && o.apertura === cuentaActual.fecha_apertura)) return false;
+        return await offline.hayPedidos(Number(cuentaId), cuentaActual.fecha_apertura);
+      } catch { return Boolean(mesaPreparada); }
+    }
+    async function abrirModalPago() {
+      if (await pedidosPorRevisar()) {
+        await avisar('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
+        return;
+      }
       const seleccionados = Array.from(document.querySelectorAll('.chk-item:checked'));
       if (seleccionados.length === 0) {
         avisar('Selecciona al menos un ítem para cobrar.');
@@ -745,6 +801,10 @@
     }
 
     async function confirmarPago() {
+      if (await pedidosPorRevisar()) {
+        await avisar('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
+        return;
+      }
       const bloques = document.querySelectorAll('#filas-metodos .metodo-bloque');
       const metodos = Array.from(bloques).map((bloque) => ({
         metodo_pago: bloque.querySelector('.metodo-select').value,

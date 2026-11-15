@@ -132,28 +132,53 @@ async function obtenerCuenta(cuentaId) {
 
 // Agrega un plato a la cuenta (o a la subcuenta de una persona), usando el precio
 // del tamaño elegido (precioPlatoId), y descuenta el inventario según la receta
-async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId) {
-  if (!Number.isSafeInteger(Number(cantidad)) || Number(cantidad) <= 0 || Number(cantidad) > 1000) {
-    throw new Error('Cantidad inválida');
+function errorPedido(mensaje, status = 409) {
+  return Object.assign(new Error(mensaje), { pedidoStatus: status });
+}
+
+async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId, operacion = null) {
+  cantidad = Number(cantidad);
+  if (!Number.isSafeInteger(cantidad) || cantidad <= 0 || cantidad > 1000) {
+    throw errorPedido('Cantidad inválida', 400);
   }
-  const precioPlato = await db.get(
-    `SELECT pp.*, p.nombre AS plato_nombre
-     FROM precios_plato pp JOIN platos p ON p.id = pp.plato_id
-     WHERE pp.id = $1 AND pp.disponible=1 AND p.disponible=1`,
-    [precioPlatoId]
-  );
-  if (!precioPlato) throw new Error('Precio de plato no encontrado');
+  const huella = operacion && createHash('sha256').update(JSON.stringify([
+    cuentaId, precioPlatoId, cantidad, subcuentaId, notas || null,
+    operacion.usuario, operacion.precio, operacion.apertura,
+  ])).digest('hex');
 
   return transaccion(async (tx) => {
-    const cuenta = await tx.get('SELECT estado FROM cuentas WHERE id = $1 FOR UPDATE', [cuentaId]);
-    if (!cuenta || cuenta.estado !== 'abierta') throw new Error('La cuenta no está abierta');
+    if (operacion) {
+      await tx.run('SELECT pg_advisory_xact_lock(381207, hashtext($1))', [operacion.id]);
+      const previa = await tx.get('SELECT item_id, huella FROM operaciones_pedido WHERE id=$1', [operacion.id]);
+      if (previa) {
+        if (previa.huella !== huella) throw errorPedido('El identificador pertenece a otro pedido');
+        return previa.item_id;
+      }
+    }
+    const cuenta = await tx.get('SELECT estado, fecha_apertura FROM cuentas WHERE id = $1 FOR UPDATE', [cuentaId]);
+    if (!cuenta || cuenta.estado !== 'abierta') throw errorPedido('La cuenta no está abierta');
+    if (operacion && cuenta?.fecha_apertura !== operacion.apertura) throw errorPedido('Esta mesa ya no corresponde a la cuenta guardada');
+    const precioPlato = await tx.get(
+      `SELECT pp.*, p.nombre AS plato_nombre
+       FROM precios_plato pp JOIN platos p ON p.id = pp.plato_id
+       WHERE pp.id = $1 AND pp.disponible=1 AND p.disponible=1`,
+      [precioPlatoId]
+    );
+    if (!precioPlato) throw errorPedido('El producto o la presentación ya no está disponible');
+    if (operacion && Number(precioPlato.precio) !== operacion.precio) throw errorPedido('El precio cambió desde que se preparó la mesa');
     if (subcuentaId) {
       const subcuenta = await tx.get('SELECT id FROM subcuentas WHERE id = $1 AND cuenta_id = $2', [subcuentaId, cuentaId]);
-      if (!subcuenta) throw new Error('La persona no pertenece a esta cuenta');
+      if (!subcuenta) throw errorPedido('La persona no pertenece a esta cuenta');
     }
-    const consumoBar = precioPlato.insumo_bar_id
-      ? await descontarBar(tx, precioPlato.insumo_bar_id, precioPlato.modo_bar, cantidad)
-      : null;
+    let consumoBar = null;
+    if (precioPlato.insumo_bar_id) {
+      try {
+        consumoBar = await descontarBar(tx, precioPlato.insumo_bar_id, precioPlato.modo_bar, cantidad);
+      } catch (err) {
+        if (!err.code && /^(Stock insuficiente|Configura|Insumo|Esta bebida)/i.test(err.message)) throw errorPedido(err.message);
+        throw err;
+      }
+    }
     const itemId = (
     await tx.run(
       `INSERT INTO items_cuenta (cuenta_id, subcuenta_id, plato_id, tamano, cantidad, precio_unitario, notas, insumo_bar_id, consumo_bar)
@@ -173,6 +198,8 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
   ).lastInsertRowid;
 
     if (!precioPlato.insumo_bar_id) await descontarInsumosPorPlato(precioPlato.plato_id, cantidad, tx);
+    if (operacion) await tx.run('INSERT INTO operaciones_pedido (id, huella, item_id) VALUES ($1,$2,$3)',
+      [operacion.id, huella, itemId]);
     return itemId;
   });
 }

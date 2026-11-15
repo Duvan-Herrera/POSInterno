@@ -21,6 +21,21 @@ app.use((req, res, next) => {
 app.get('/config-restaurante.js', (req, res) => {
   res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify(restaurante)};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
 });
+app.get('/app.webmanifest', (req, res) => {
+  const color = { rancho: '#1e4c61', aqui_es: '#a64720', cancha: '#204e36' }[codigoRestaurante];
+  res.type('application/manifest+json').send(JSON.stringify({
+    id: '/', start_url: '/', scope: '/', name: 'Duvly POS · ' + restaurante.nombre,
+    short_name: { rancho: 'Duvly Rancho', aqui_es: 'Duvly Aquí Es', cancha: 'Duvly Cancha' }[codigoRestaurante],
+    display: 'standalone', lang: 'es-CR', background_color: '#faf7ef', theme_color: color,
+    icons: [192, 512].map(size => ({
+      src: '/icons/' + codigoRestaurante + '-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
+      purpose: 'any maskable',
+    })),
+  }));
+});
+app.get('/app-icon.png', (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/icons', codigoRestaurante + '-192.png'));
+});
 app.use('/api', protegerOrigen);
 app.use('/api', require('./routes/auth'));
 // Consulta entre servidores. No acepta la sesión del navegador como autorización.
@@ -108,6 +123,8 @@ app.use('/api', require('./routes/inventario'));
 app.use('/api', require('./routes/reportes'));
 
 // Sirve el frontend estático (HTML/CSS/JS sin build)
+// Pantalla pública sin datos del servidor: el almacenamiento de contingencia vive en esta tablet.
+app.get('/contingencia.html', (req, res) => res.sendFile(path.join(__dirname, '../public/contingencia.html')));
 app.use(protegerPaginas);
 app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..','public','reporte-dueno.html')));
 app.use(express.static(path.join(__dirname, '..', 'public')));

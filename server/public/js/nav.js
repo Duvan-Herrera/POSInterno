@@ -7,7 +7,7 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
   localStorage.setItem('duvly_ultimo_rol', user.rol);
   if (user.rol === 'mesero') {
     document.querySelectorAll('.nav a').forEach((a) => {
-      if (!['/', '/cuenta.html', '/facturas.html'].includes(a.getAttribute('href'))) a.remove();
+      if (!['/', '/cuenta.html', '/facturas.html', '/contingencia.html'].includes(a.getAttribute('href'))) a.remove();
     });
   }
   if (user.rol === 'dueno') {
@@ -21,7 +21,7 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
       if (a.id === 'volver') {
         a.href = '/restaurantes.html';
         a.textContent = 'Restaurantes';
-      } else if (['/', '/cuenta.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(a.getAttribute('href'))) {
+      } else if (['/', '/cuenta.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html', '/contingencia.html'].includes(a.getAttribute('href'))) {
         a.remove();
       }
     });
@@ -67,6 +67,23 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
     button.textContent = 'Salir';
     button.type = 'button';
     button.addEventListener('click', async () => {
+      if ('indexedDB' in window) {
+        try {
+          if (!window.DuvlyContingencia) {
+            await new Promise((ok, fail) => {
+              const script = document.createElement('script');
+              script.src = '/js/contingencia-db.js';
+              script.onload = ok;
+              script.onerror = fail;
+              document.head.appendChild(script);
+            });
+          }
+          await window.DuvlyContingencia.cerrarTurno();
+        } catch {
+          alert('No se pudo cerrar el turno offline. Reintentá con conexión.');
+          return;
+        }
+      }
       await fetch('/api/auth/logout', { method: 'POST' });
       localStorage.removeItem('duvly_ultimo_rol');
       location.replace('/login.html');

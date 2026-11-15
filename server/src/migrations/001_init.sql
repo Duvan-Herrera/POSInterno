@@ -333,3 +333,22 @@ BEGIN
       ALTER COLUMN consumo_interno TYPE DOUBLE PRECISION;
   END IF;
 END $$;
+
+-- Recibo transaccional de sincronización. No depende de que la línea siga
+-- en la cuenta, porque un mesero puede retirarla después de confirmarla.
+CREATE TABLE IF NOT EXISTS operaciones_pedido (
+  id UUID PRIMARY KEY,
+  huella TEXT NOT NULL,
+  item_id INTEGER NOT NULL,
+  creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS identidad_pedidos_offline (
+  singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+  id UUID NOT NULL DEFAULT gen_random_uuid()
+);
+INSERT INTO identidad_pedidos_offline (singleton) VALUES (TRUE) ON CONFLICT DO NOTHING;
+
+-- Solo el servidor del POS, como dueño de las tablas, accede a estos datos.
+ALTER TABLE operaciones_pedido ENABLE ROW LEVEL SECURITY;
+ALTER TABLE identidad_pedidos_offline ENABLE ROW LEVEL SECURITY;

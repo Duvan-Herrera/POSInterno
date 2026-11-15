@@ -36,6 +36,10 @@
     .recordar-correo{display:flex;gap:9px;align-items:center;font-size:13px;color:#617386;margin-top:14px;cursor:pointer}
     .recordar-correo input{width:16px;height:16px;accent-color:#53657b}
   </style>
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/app-icon.png">
+  <script src="/js/pwa.js" defer></script>
+  <script src="/js/contingencia-db.js"></script>
 </head>
 <body>
   <main>
@@ -82,6 +86,14 @@
         localStorage.setItem('duvly_ultimo_rol', data.rol);
         if (document.querySelector('#recordar-correo').checked) localStorage.setItem('duvly_correo_recordado', document.querySelector('#email').value.trim());
         else localStorage.removeItem('duvly_correo_recordado');
+        if ('indexedDB' in window) {
+          try {
+            const turno = await window.DuvlyContingencia.estado();
+            if (turno && (turno.contexto.usuario !== data.id || data.password_temporal || data.rol === 'dueno')) {
+              await window.DuvlyContingencia.cerrarTurno();
+            }
+          } catch (err) { console.warn('No se pudo verificar el turno offline', err); }
+        }
         location.replace(data.password_temporal ? '/mi-cuenta.html' : data.rol === 'dueno' ? '/restaurantes.html' : '/');
       } catch (error) { document.querySelector('#error').textContent = error.message; }
       finally { button.disabled = false; }

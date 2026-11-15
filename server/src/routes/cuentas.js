@@ -40,6 +40,40 @@ router.post('/cuentas/:id/subcuentas', async (req, res) => {
   }
 });
 
+// Un identificador por base evita enviar una cola vieja a una base reemplazada.
+const { db } = require('../db');
+const { permitir } = require('../middleware/auth');
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const caja = permitir('mesero', 'administrador');
+router.get('/offline-contexto', caja, async (req, res, next) => {
+  try {
+    const fila = await db.get('SELECT id FROM identidad_pedidos_offline WHERE singleton=TRUE');
+    res.json({ base: fila.id, usuario: req.usuario.id });
+  } catch (err) { next(err); }
+});
+router.post('/cuentas/:id/pedidos-offline', caja, async (req, res, next) => {
+  const { id, base, usuario, precioPlatoId, cantidad, subcuentaId, apertura, precio } = req.body || {};
+  const cuentaId = Number(req.params.id);
+  const positivo = n => Number.isSafeInteger(n) && n > 0;
+  if (!uuid.test(id || '') || !uuid.test(base || '') || !positivo(cuentaId) ||
+      !positivo(precioPlatoId) || !positivo(cantidad) || cantidad > 1000 ||
+      (subcuentaId !== null && !positivo(subcuentaId)) ||
+      typeof apertura !== 'string' || apertura.length > 32 || !Number.isFinite(precio) || precio < 0) {
+    return res.status(400).json({ error: 'El pedido guardado no es válido' });
+  }
+  if (usuario !== req.usuario.id) return res.status(403).json({ error: 'Ingresá con el usuario que guardó el pedido' });
+  try {
+    const fila = await db.get('SELECT id FROM identidad_pedidos_offline WHERE singleton=TRUE');
+    if (fila?.id !== base) return res.status(409).json({ error: 'La base de este local cambió. Revisá el pedido antes de volver a ingresarlo.' });
+    const itemId = await cuentaService.agregarItem(cuentaId, precioPlatoId, cantidad, null, subcuentaId,
+      { id, usuario, precio, apertura });
+    res.json({ id, itemId });
+  } catch (err) {
+    if (err.pedidoStatus) return res.status(err.pedidoStatus).json({ error: err.message });
+    next(err);
+  }
+});
+
 router.post('/cuentas/:id/items', async (req, res) => {
   const { precio_plato_id, cantidad, notas, subcuenta_id } = req.body;
   if (!precio_plato_id || !cantidad) {

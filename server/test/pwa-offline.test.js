@@ -1,0 +1,136 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { randomUUID } = require('node:crypto');
+
+test('reintentar un pedido ya registrado no agrega otra línea ni baja inventario', async () => {
+  const dbPath = require.resolve('../src/db');
+  const recibos = new Map();
+  let estado = 'abierta', inserciones = 0, descuentos = 0, precio = 1500;
+  const apertura = '2026-11-15 12:00:00';
+  const tx = {
+    async get(sql, args) {
+      if (sql.includes('FROM operaciones_pedido')) return recibos.get(args[0]);
+      if (sql.includes('FROM cuentas')) return { estado, fecha_apertura: apertura };
+      if (sql.includes('FROM precios_plato')) return { plato_id: 4, precio, tamano: 'único', insumo_bar_id: 3, modo_bar: 'unidad' };
+      if (sql.includes('FROM insumos')) return { stock_actual: 5 };
+      throw new Error('Consulta inesperada: ' + sql);
+    },
+    async run(sql, args) {
+      if (sql.includes('pg_advisory_xact_lock')) return {};
+      if (sql.includes('UPDATE insumos')) { descuentos++; return {}; }
+      if (sql.includes('INTO items_cuenta')) return { lastInsertRowid: ++inserciones };
+      if (sql.includes('INTO operaciones_pedido')) {
+        recibos.set(args[0], { huella: args[1], item_id: args[2] });
+        return {};
+      }
+      throw new Error('Consulta inesperada: ' + sql);
+    },
+  };
+  require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true,
+    exports: { db: {}, transaccion: fn => fn(tx) } };
+  const { agregarItem } = require('../src/services/cuentaService');
+  const op = { id: randomUUID(), usuario: 2, precio, apertura };
+  assert.equal(await agregarItem(7, 4, 2, null, null, op), 1);
+  estado = 'cerrada';
+  assert.equal(await agregarItem(7, 4, 2, null, null, op), 1);
+  await assert.rejects(agregarItem(7, 4, 3, null, null, op), /otro pedido/);
+  await assert.rejects(agregarItem(7, 4, 2, null, null, { ...op, id: randomUUID() }), /no está abierta/);
+  estado = 'abierta';
+  precio = 1800;
+  await assert.rejects(agregarItem(7, 4, 2, null, null, { ...op, id: randomUUID() }), /precio cambió/);
+  assert.equal(inserciones, 1);
+  assert.equal(descuentos, 1);
+});
+
+test('la tablet conserva los pedidos al recargar y separa usuario, base y conflictos', async () => {
+  const mapas = new Map();
+  const indexedDB = { open() {
+    const req = {};
+    const db = {
+      createObjectStore(n) { mapas.set(n, new Map()); },
+      transaction(n) {
+        const data = mapas.get(n);
+        const tx = { objectStore: () => ({
+          get: k => ({ result: structuredClone(data.get(k)) }),
+          getAll: () => ({ result: structuredClone([...data.values()]) }),
+          put: (val,k) => (data.set(k ?? val.id, structuredClone(val)), {}),
+          delete: k => (data.delete(k), {}),
+        }) };
+        queueMicrotask(() => tx.oncomplete());
+        return tx;
+      },
+    };
+    queueMicrotask(() => {
+      req.result = db;
+      if (!mapas.size) req.onupgradeneeded();
+      req.onsuccess();
+    });
+    return req;
+  } };
+  const fuente = fs.readFileSync(path.join(__dirname, '../public/js/contingencia-db.js'), 'utf8');
+  let usuario = 7, base = randomUUID(), red = true, modo = 0;
+  const enviados = [];
+  const abrir = () => {
+    const caja = { window: {}, navigator: { serviceWorker: { controller: {} } }, indexedDB,
+      crypto: { randomUUID }, AbortSignal,
+      fetch: async (url, opciones) => {
+        if (!red) throw new TypeError('sin red');
+        if (url === '/api/offline-contexto') return { ok:true, json:async () => ({ usuario, base }) };
+        const { id } = JSON.parse(opciones.body); enviados.push(id);
+        if (modo === 1) throw new TypeError('respuesta perdida');
+        if (modo === 2) return { ok:false, status:409, json:async () => ({ error:'Mesa cerrada' }) };
+        return { ok:true, json:async () => ({ id }) };
+      } };
+    vm.runInNewContext(fuente, caja);
+    return caja.window.DuvlyContingencia;
+  };
+  const primera = abrir();
+  const mesa = await primera.preparar({ id: 1, estado:'abierta', fecha_apertura:'2026-11-15 12:00:00',
+    puntos:[{etiqueta:'Mesa 1'}] },
+    [{ nombre:'H2O', categoria_nombre:'Refrescos', precios:[{ id:2, precio:1500, tamano:'único' }] }]);
+  red = false;
+  const primero = await primera.crear(mesa, { id:2, nombre:'H2O', precio:1500 }, 2);
+  await assert.rejects(primera.sincronizar(), /sin red/);
+  const recargada = abrir();
+  assert.equal((await recargada.listar())[0].id, primero.id);
+  red = true; usuario = 8;
+  await assert.rejects(recargada.sincronizar(), /usuario o la base cambiaron/);
+  usuario = 7; modo = 1;
+  assert.equal(await recargada.sincronizar(), 0);
+  modo = 0;
+  assert.equal(await recargada.sincronizar(), 1);
+  assert.deepEqual(enviados, [primero.id, primero.id]);
+  assert.equal((await recargada.listar()).length, 0);
+  const segundo = await recargada.crear(mesa, { id:2, nombre:'H2O', precio:1500 }, 1);
+  modo = 2;
+  await recargada.sincronizar();
+  assert.equal((await recargada.listar())[0].estado, 'revision');
+  const anterior = base;
+  base = randomUUID();
+  await assert.rejects(recargada.descartarConflicto(segundo.id));
+  base = anterior;
+  await recargada.descartarConflicto(segundo.id);
+  await recargada.cerrarTurno();
+  assert.equal(await recargada.estado(), null);
+});
+
+test('la PWA empaqueta su pantalla y no almacena respuestas de la API', () => {
+  const leer = n => fs.readFileSync(path.join(__dirname, '../public', n), 'utf8');
+  const fuente = leer('sw.js');
+  const archivos = [...fuente.matchAll(/'\/(contingencia\.html|js\/[\w-]+\.js)'/g)].map(m => m[1]);
+  for (const f of new Set(archivos)) assert.ok(leer(f));
+  assert.match(fuente,/req.method !== 'GET'/);
+  assert.doesNotMatch(fuente,/\/api\/|cache\.put/);
+  for (const pagina of ['index.html','login.html','cuenta.html','reporte-dueno.html']) {
+    assert.match(leer(pagina),/rel="manifest" href="\/app.webmanifest"/);
+    assert.match(leer(pagina),/rel="apple-touch-icon"/);
+  }
+  for (const local of ['rancho','aqui_es','cancha']) for (const size of [192,512]) {
+    const bytes = fs.readFileSync(path.join(__dirname, '../public/icons', local + '-' + size + '.png'));
+    assert.equal(bytes.readUInt32BE(16),size);
+    assert.equal(bytes.readUInt32BE(20),size);
+  }
+});

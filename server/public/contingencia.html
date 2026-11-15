@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es-CR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duvly POS · Pedidos de contingencia</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#faf7ef;color:#252b32}header{background:#173749;color:white;padding:1rem}main{max-width:740px;margin:auto;padding:1rem}h1{font-size:1.65rem;margin:.5rem 0}h2{font-size:1.15rem}form,section{border:1px solid #c8c6bd;background:white;border-radius:.6rem;padding:1rem;margin:1rem 0}label{display:block;font-weight:650;margin:.4rem 0}button,select,input{width:100%;min-height:44px;border:1px solid #aaa;border-radius:.4rem;padding:.5rem;background:white;color:inherit;font:inherit;margin-bottom:.5rem}button{background:#173749;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5}li{margin:.4rem 0}a{color:#124662}#mensaje{min-height:1.5em}[hidden]{display:none!important}
+</style>
+<script src="/js/contingencia-db.js" defer></script><script src="/js/contingencia.js" defer></script>
+</head><body><header><strong>Duvly POS · Contingencia</strong></header>
+<main><h1>Pedidos sin conexión</h1>
+<p>Solo para mesas preparadas en esta tablet. Los pedidos nuevos quedan en la cuenta general. Los cobros y cambios de mesa siguen en línea.</p>
+<p id="mensaje" role="status"></p>
+<form id="pedido" hidden>
+<label for="mesa">Mesa preparada</label><select id="mesa" required></select>
+<label for="buscar">Buscar producto</label><input id="buscar" type="search" placeholder="Escribí el nombre del plato">
+<label for="producto">Producto y presentación</label><select id="producto" required></select>
+<label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1" max="1000" required>
+<button id="guardar">Guardar pedido en la tablet</button>
+</form>
+<section><h2>Pedidos de esta tablet</h2><ul id="lista"></ul>
+<button id="sincronizar" type="button" hidden>Sincronizar ahora</button>
+<a href="/">Volver al POS con conexión</a>
+</section></main></body></html>
