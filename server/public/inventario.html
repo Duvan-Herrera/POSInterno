@@ -37,6 +37,20 @@
       <button class="boton secundario" onclick="agregarProveedor()">Agregar proveedor</button>
     </div>
 
+    <div class="seccion-titulo">Agregar bebida al menú</div>
+    <p>Agregá el precio de venta. Las bebidas por unidad quedan vinculadas al inventario de este local.</p>
+    <form id="form-bebida" onsubmit="guardarBebida(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+      <label>Sección<br><select id="bebida-seccion" onchange="ajustarFormularioBebida()">
+        <option>Refrescos</option><option>Cervezas</option><option>Tragos</option>
+      </select></label>
+      <label>Nombre y presentación<br><input id="bebida-nombre" maxlength="100" list="sugerencias-bebida" placeholder="Ej. Coca-Cola vidrio" required></label>
+      <datalist id="sugerencias-bebida"></datalist>
+      <label>Precio en colones<br><input id="bebida-precio" type="number" min="1" max="10000000" step="1" required></label>
+      <label id="bebida-stock-etiqueta">Stock inicial<br><input id="bebida-stock" type="number" min="0" max="1000000" step="1" value="0"></label>
+      <button id="bebida-guardar" class="boton" type="submit">Agregar al menú</button>
+    </form>
+    <p id="bebida-aviso" role="status" style="margin-bottom:20px;"></p>
+
     <div class="seccion-titulo">Agregar producto al inventario</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; align-items:flex-end;">
       <div>
@@ -159,6 +173,50 @@
     let insumos = [];
     let proveedores = [];
     let editandoId = null;
+
+    const sugerenciasBebida={
+      Refrescos:['Coca-Cola vidrio','Coca-Cola desechable','H2O'],
+      Cervezas:['Bavaria Gold','Bavaria Light','Bavaria Dark','Smirnoff Guaraná','Smirnoff verde','Smirnoff negra','Smirnoff roja'],
+      Tragos:[],
+    };
+    function ajustarFormularioBebida() {
+      const categoria=document.getElementById('bebida-seccion').value;
+      const opciones=sugerenciasBebida[categoria].map(nombre=>{
+        const opcion=document.createElement('option');
+        opcion.value=nombre;
+        return opcion;
+      });
+      document.getElementById('sugerencias-bebida').replaceChildren(...opciones);
+      const stock=document.getElementById('bebida-stock');
+      stock.disabled=categoria==='Tragos';
+      document.getElementById('bebida-stock-etiqueta').hidden=stock.disabled;
+      if(stock.disabled) stock.value='0';
+    }
+    async function guardarBebida(event) {
+      event.preventDefault();
+      const boton=document.getElementById('bebida-guardar');
+      if(boton.disabled) return;
+      boton.disabled=true;
+      const aviso=document.getElementById('bebida-aviso');
+      const categoria=document.getElementById('bebida-seccion').value;
+      aviso.textContent='Guardando…';
+      try {
+        await apiPost('/menu/bebidas',{
+          categoria,
+          nombre:document.getElementById('bebida-nombre').value,
+          precio:Number(document.getElementById('bebida-precio').value),
+          stock:Number(document.getElementById('bebida-stock').value),
+        });
+        event.target.reset();
+        ajustarFormularioBebida();
+        aviso.textContent=categoria==='Tragos'
+          ? 'Trago agregado. Configurá su botella y cargá stock antes de venderlo.'
+          : 'Bebida agregada al menú.';
+        await cargar();
+      } catch(err) { aviso.textContent=err.message; }
+      finally { boton.disabled=false; }
+    }
+    ajustarFormularioBebida();
 
     async function cargar() {
       [insumos, proveedores] = await Promise.all([apiGet('/insumos'), apiGet('/proveedores')]);

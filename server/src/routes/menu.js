@@ -2,6 +2,7 @@ const express = require('express');
 const { db, transaccion } = require('../db');
 const { randomUUID } = require('node:crypto');
 const { permitir } = require('../middleware/auth');
+const { agregarBebida } = require('../services/bebidasMenuService');
 const router = express.Router();
 
 function tipoImagen(bytes) {
@@ -60,6 +61,16 @@ router.post('/platos', async (req, res) => {
   });
 
   res.status(201).json({ id });
+});
+
+router.post('/menu/bebidas', permitir('administrador', 'dueno'), async (req,res) => {
+  try {
+    const id=await agregarBebida(req.body,transaccion);
+    res.status(201).json({id});
+  } catch(err) {
+    if(err.code) return res.status(500).json({error:'No se pudo guardar la bebida.'});
+    res.status(400).json({error:err.message});
+  }
 });
 
 // Fotos del menú: solo administrador/dueño, y siempre al Storage de este local.
