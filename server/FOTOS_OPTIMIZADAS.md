@@ -9,4 +9,12 @@ El menú acepta fotografías incluidas dentro del código de la aplicación, sin
 
 Las fotos son independientes para cada instalación. No copiar un catálogo de imágenes entre restaurantes sin revisar sus IDs.
 
-**Importante:** Esta entrega no incluye fotografías reales: se requieren los archivos originales del restaurante para optimizarlas e incorporarlas. La pantalla antigua de carga queda fuera de la navegación; se conserva su código por compatibilidad.
+**Importante:** Para ampliar la cobertura se requieren los archivos originales de los demás platos. La pantalla antigua de carga queda fuera de la navegación; se conserva su código por compatibilidad.
+
+## Piloto de Rancho del Marisco
+
+Incluye seis fotos WebP para siete tarjetas del menú. La asignación usa
+la categoría y el nombre exacto del catálogo, no el ID de la base de datos.
+Se activa únicamente con el código de restaurante `rancho`. Las fotos ya
+asignadas en Supabase conservan prioridad. No se modifica ningún plato,
+precio ni registro de la base de datos.

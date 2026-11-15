@@ -184,6 +184,7 @@
   <script src="/js/api.js"></script>
   <script src="/js/nav.js"></script>
   <script src="/js/dialogos.js"></script>
+  <script src="/js/fotos-piloto.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const cuentaId = params.get('id');
@@ -377,11 +378,12 @@
         ? plato.imagen : '';
       // Las fotos WebP pueden venir incluidas con la aplicación, sin usar Storage.
       // Si no existe la foto del producto, se muestra su icono de categoría.
-      const url = urlRemota || (/^\d+$/.test(String(plato.id)) ? `/images/platos/${plato.id}.webp` : '');
+      const fotoPiloto = window.fotoPilotoMenu?.(window.DUVLY_RESTAURANTE?.codigo, plato) || '';
+      const url = urlRemota || fotoPiloto || (/^\d+$/.test(String(plato.id)) ? `/images/platos/${plato.id}.webp` : '');
       return `
         <div class="plato-img">
           <span>${emoji}</span>
-          ${url ? `<img src="${url}" alt=""
+          ${url ? `<img src="${url}" alt="" loading="lazy" decoding="async"
                onerror="this.remove()"
                onload="this.previousElementSibling.remove()">` : ''}
         </div>`;
