@@ -1,7 +1,10 @@
 const path = require('path');
 const express = require('express');
 const { autenticar, permitir, protegerPaginas, protegerOrigen } = require('./middleware/auth');
-const { restaurante } = require('./configRestaurante');
+const { restaurante, codigoRestaurante } = require('./configRestaurante');
+
+const { rangoValido, autorizarInterno, resumenVentas, consultarLocales } = require('./services/reportesLocales');
+const { reporteVentasRango } = require('./services/reporteVentasService');
 
 const app = express();
 
@@ -20,6 +23,18 @@ app.get('/config-restaurante.js', (req, res) => {
 });
 app.use('/api', protegerOrigen);
 app.use('/api', require('./routes/auth'));
+// Consulta entre servidores. No acepta la sesión del navegador como autorización.
+app.get('/api/interno/reportes/ventas-rango', async (req,res) => {
+  if (!autorizarInterno(req.get('authorization'), process.env.DUVLY_REPORTES_TOKEN)) {
+    return res.status(401).json({error:'No autorizado'});
+  }
+  const {inicio,fin}=req.query;
+  if (!rangoValido(inicio,fin)) return res.status(400).json({error:'Rango inválido'});
+  try {
+    const reporte=resumenVentas(await reporteVentasRango(inicio,fin));
+    res.json({restaurante:codigoRestaurante,inicio,fin,reporte});
+  } catch { res.status(503).json({error:'Reporte no disponible'}); }
+});
 app.use('/api', autenticar);
 app.use('/api', (req, res, next) => {
   if (req.usuario.password_temporal) return res.status(403).json({
@@ -27,6 +42,14 @@ app.use('/api', (req, res, next) => {
     cambiar_password: true,
   });
   next();
+});
+app.get('/api/reportes-dueno/locales', permitir('dueno'), async (req,res) => {
+  const {inicio,fin}=req.query;
+  const filtro=req.query.restaurante ?? 'todos';
+  try {
+    const locales=await consultarLocales({inicio,fin,filtro,actual:codigoRestaurante,leerLocal:reporteVentasRango});
+    res.json({inicio,fin,locales});
+  } catch { res.status(400).json({error:'Seleccioná un restaurante y un rango válido de máximo 366 días'}); }
 });
 app.get('/api/restaurantes-disponibles', (req, res) => {
   if (req.usuario.rol !== 'dueno') return res.status(403).json({ error: 'Solo el dueño puede consultar los restaurantes' });
@@ -86,6 +109,7 @@ app.use('/api', require('./routes/reportes'));
 
 // Sirve el frontend estático (HTML/CSS/JS sin build)
 app.use(protegerPaginas);
+app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..','public','reporte-dueno.html')));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.use((err, req, res, next) => {

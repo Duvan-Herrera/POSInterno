@@ -16,21 +16,29 @@
     .owner-list li {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;overflow-wrap:anywhere;gap:14px;border-bottom:1px solid #edf0f4;padding-bottom:12px;color:#506075;font-size:14px;}
     .owner-list li strong {color:#26364b;white-space:nowrap;}
     .owner-subtitle {font-size:13px;color:#7b8798;margin:-5px 0 20px;}
+    #resumen-locales {margin-top:18px;}
+    #resumen-locales button {width:fit-content;max-width:100%;}
     #error-reporte {color:#b64545;font-size:14px;min-height:18px;}
     @media(max-width:800px){.owner-columns{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <header class="barra-superior"><span class="marca">Duvly · Panel del dueño</span><button class="menu-toggle" onclick="alternarMenu()">&#9776;</button>
-    <nav class="nav"><a href="/restaurantes.html">Restaurantes</a><a class="activo" href="/reporte-dueno.html">Reportes</a></nav>
+    <nav class="nav"><a class="activo" href="/restaurantes.html">Reportes</a></nav>
   </header>
   <main class="owner-container">
-    <a href="/restaurantes.html" style="font-size:13px;text-decoration:none;color:#768294">← Volver a restaurantes</a>
-    <div style="margin-top:25px"><span class="owner-eyebrow">Resumen de ventas</span>
-      <h1 class="owner-title">Reportes del restaurante</h1>
-      <p class="owner-lead" id="nombre-local">Consultando datos de la instalación actual...</p>
-    </div>
+    <span class="owner-eyebrow">Panel general · Duvly</span>
+    <h1 class="owner-title">Ventas de tus restaurantes</h1>
+    <p class="owner-lead">Compará los locales o revisá uno en detalle, sin salir de este panel.</p>
     <div class="filtros-ventas-admin">
+      <label for="filtro-local">Restaurante
+        <select id="filtro-local" onchange="cargar()">
+          <option value="todos">Todos los restaurantes</option>
+          <option value="rancho">Rancho del Marisco</option>
+          <option value="aqui_es">Bar y Restaurante Aquí Es</option>
+          <option value="cancha">SportBar La Cancha</option>
+        </select>
+      </label>
       <label class="filtro-periodo-admin" for="periodo-ventas-dueno">Período
         <select id="periodo-ventas-dueno" onchange="cambiarPeriodoVentas()">
           <option value="hoy">Hoy</option>
@@ -51,19 +59,22 @@
       <button class="boton pequeno filtro-aplicar-admin" onclick="cargar()">Aplicar filtros</button>
     </div>
     <p id="error-reporte" role="alert"></p>
-    <section class="owner-summary" aria-label="Resumen">
-      <div class="owner-panel owner-metric"><span class="label">Total vendido</span><strong id="total">—</strong><span class="hint">Facturas activas del período</span></div>
+    <section id="totales-locales" class="owner-summary" aria-label="Total del período" aria-live="polite">
+      <div class="owner-panel owner-metric"><span class="label">Total vendido</span><strong id="total">—</strong><span id="cobertura" class="hint"></span></div>
       <div class="owner-panel owner-metric"><span class="label">Ventas</span><strong id="facturas">—</strong><span class="hint">Sin facturas anuladas</span></div>
     </section>
-    <div class="owner-columns">
-      <section class="owner-panel"><h2>Productos más vendidos</h2><p class="owner-subtitle">Según unidades vendidas</p><ul class="owner-list" id="productos"></ul></section>
-      <section class="owner-panel"><h2>Métodos de pago</h2><p class="owner-subtitle">Distribución del período</p><ul class="owner-list" id="metodos"></ul></section>
+    <section id="resumen-locales" class="owner-cards" aria-label="Resumen por restaurante"></section>
+    <div id="detalle-local" hidden>
+      <div class="owner-columns">
+        <section class="owner-panel"><h2>Ventas por día</h2><ul class="owner-list" id="evolucion"></ul></section>
+        <section class="owner-panel"><h2>Métodos de pago</h2><ul class="owner-list" id="metodos"></ul></section>
+        <section class="owner-panel"><h2>Productos más vendidos</h2><ul class="owner-list" id="productos"></ul></section>
+      </div>
     </div>
   </main>
   <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/nav.js"></script><script src="/js/api.js"></script>
   <script>
-    document.querySelector('#nombre-local').textContent = `${window.DUVLY_RESTAURANTE?.nombre || 'Restaurante'} · Los datos corresponden únicamente a este negocio.`;
     const crc = new Intl.NumberFormat('es-CR', { style:'currency', currency:'CRC', maximumFractionDigits:0 });
     const entero = new Intl.NumberFormat('es-CR');
     function llenarLista(id, items, formato) {
@@ -116,27 +127,73 @@
     function seleccionarPeriodoPersonalizado() {
       document.getElementById('periodo-ventas-dueno').value = 'personalizado';
     }
+    function crearTexto(etiqueta, texto, clase) {
+      const e=document.createElement(etiqueta);
+      e.textContent=texto;
+      if(clase) e.className=clase;
+      return e;
+    }
+    function mostrarLocal(local, todos) {
+      const card=document.createElement('article');
+      card.className='owner-card'; card.dataset.tema=local.tema;
+      card.append(crearTexto('h2',local.nombre));
+      if (local.reporte) {
+        const r=local.reporte;
+        card.append(crearTexto('strong',crc.format(r.total_vendido)),
+          crearTexto('p',entero.format(r.numero_facturas)+' ventas'));
+        if(todos) {
+          const boton=crearTexto('button','Ver detalle','boton');
+          boton.type='button';
+          boton.addEventListener('click',()=>{
+            document.getElementById('filtro-local').value=local.id;
+            cargar();
+          });
+          card.append(boton);
+        }
+      } else card.append(crearTexto('p',local.estado==='sin_configurar'
+        ? 'Conexión pendiente de configurar' : 'Reporte no disponible. Volvé a intentar.'));
+      document.getElementById('resumen-locales').append(card);
+    }
     let consulta = 0;
     async function cargar() {
       const actual = ++consulta;
       const inicio = document.getElementById('rango-desde').value;
       const fin = document.getElementById('rango-hasta').value;
-      document.querySelector('#error-reporte').textContent='';
+      const restaurante=document.getElementById('filtro-local').value;
+      const error=document.getElementById('error-reporte');
+      const detalle=document.getElementById('detalle-local');
+      error.textContent='';
+      detalle.hidden=true;
+      document.getElementById('resumen-locales').replaceChildren();
       for (const id of ['total','facturas']) document.getElementById(id).textContent='—';
-      for (const id of ['productos','metodos']) document.getElementById(id).replaceChildren();
+      document.getElementById('cobertura').textContent='';
       if (!inicio || !fin || fin < inicio) {
-        document.querySelector('#error-reporte').textContent='Seleccioná un rango de fechas válido.';
+        error.textContent='Seleccioná un rango de fechas válido.';
         return;
       }
+      error.textContent='Consultando ventas…';
       try {
-        const r = await apiGet('/reportes/ventas-rango?' + new URLSearchParams({inicio, fin}));
-        if (actual !== consulta) return;
-        const total=Number(r.total_vendido)||0, cantidad=Number(r.numero_facturas)||0;
-        document.querySelector('#total').textContent=crc.format(total);
-        document.querySelector('#facturas').textContent=entero.format(cantidad);
-        llenarLista('productos',r.platosMasVendidos,{label:(x)=>x.nombre,valor:(x)=>`${entero.format(x.unidades)} uds.`});
-        llenarLista('metodos',r.porMetodoPago,{label:(x)=>rotulo(x.metodo_pago),valor:(x)=>crc.format(Number(x.total)||0)});
-      } catch(e) { if (actual === consulta) document.querySelector('#error-reporte').textContent=e.message; }
+        const {locales}=await apiGet('/reportes-dueno/locales?' + new URLSearchParams({inicio,fin,restaurante}));
+        if (actual!==consulta) return;
+        const disponibles=locales.filter(l=>l.estado==='ok');
+        const todos=restaurante==='todos';
+        error.textContent='';
+        if(disponibles.length) {
+          document.getElementById('total').textContent=crc.format(disponibles.reduce((n,l)=>n+l.reporte.total_vendido,0));
+          document.getElementById('facturas').textContent=entero.format(disponibles.reduce((n,l)=>n+l.reporte.numero_facturas,0));
+        }
+        document.getElementById('cobertura').textContent=disponibles.length===0 ? 'Sin reportes disponibles'
+          : disponibles.length<locales.length ? `Total parcial · ${disponibles.length} de ${locales.length} locales`
+          : todos ? 'Total de los tres restaurantes' : disponibles[0].nombre;
+        locales.forEach(l=>mostrarLocal(l,todos));
+        if(!todos&&disponibles.length) {
+          const r=disponibles[0].reporte;
+          detalle.hidden=false;
+          llenarLista('evolucion',r.evolucion,{label:x=>x.periodo+' · '+entero.format(x.numero_facturas)+' ventas',valor:x=>crc.format(x.total)});
+          llenarLista('productos',r.platosMasVendidos,{label:x=>x.nombre,valor:x=>entero.format(x.unidades)+' uds.'});
+          llenarLista('metodos',r.porMetodoPago,{label:x=>rotulo(x.metodo_pago),valor:x=>crc.format(x.total)});
+        }
+      } catch(e) { if(actual===consulta) error.textContent=e.message; }
     }
     cambiarPeriodoVentas();
   </script>
