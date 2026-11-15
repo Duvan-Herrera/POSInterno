@@ -1,5 +1,7 @@
-const CACHE = 'duvly-contingencia-v1';
-const ARCHIVOS = ['/contingencia.html', '/js/contingencia-db.js', '/js/contingencia.js', '/js/pwa.js'];
+const CACHE = 'duvly-contingencia-v2';
+const ARCHIVOS = ['/contingencia.html', '/cuenta-offline-shell', '/js/contingencia-db.js',
+  '/js/contingencia.js', '/js/pwa.js', '/js/rotulos.js', '/config-restaurante.js',
+  '/js/tema.js', '/js/api.js', '/js/nav.js', '/js/dialogos.js', '/css/estilo.css'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
 });
@@ -12,10 +14,14 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || req.method !== 'GET') return;
-  if (ARCHIVOS.includes(url.pathname)) {
+  const navegacion = req.mode === 'navigate';
+  if (navegacion && ['/','/index.html','/cuenta.html','/contingencia.html'].includes(url.pathname)) {
+    const alterno = url.pathname === '/cuenta.html' ? '/cuenta-offline-shell' : '/contingencia.html';
+    event.respondWith(fetch(req, { signal: AbortSignal.timeout(8000) }).then(res => {
+      if (res.status >= 500) throw new Error('Servidor no disponible');
+      return res;
+    }).catch(async () => (await caches.open(CACHE)).match(alterno)));
+  } else if (ARCHIVOS.includes(url.pathname)) {
     event.respondWith(caches.open(CACHE).then(cache => cache.match(url.pathname)).then(saved => saved || fetch(req)));
-  } else if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(async () =>
-      (await caches.open(CACHE)).match('/contingencia.html')));
   }
 });

@@ -134,3 +134,55 @@ test('la PWA empaqueta su pantalla y no almacena respuestas de la API', () => {
     assert.equal(bytes.readUInt32BE(20),size);
   }
 });
+
+test('la cuenta normal se prepara sola, se recupera sin red y agrega a la cola desde el mismo botón', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/cuenta.html'), 'utf8');
+  const js = html.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/    cargar\(\);\s*$/, '');
+  assert.doesNotMatch(html, /preparar-mesa-offline|Tomar pedidos en contingencia/);
+  const cuenta = { id:9, estado:'abierta', fecha_apertura:'2026-11-15 12:00:00', subcuentas:[], puntos:[{etiqueta:'Mesa 1'}] };
+  const platos = [{id:1,nombre:'H2O',precios:[{id:4,tamano:'único',precio:1500}]}];
+  const mesa = { id:9, apertura:cuenta.fecha_apertura, contexto:{usuario:7,base:'la-cancha'} };
+  const copia = { cuenta, platos, categorias:[{id:1}] };
+  const nodos = {};
+  const nodo = () => ({dataset:{}, replaceChildren(...hijos) { this.hijos = hijos; }});
+  const guardados = [];
+  let conectado = true, preparaciones = 0;
+  const d = {
+    async preparar() { preparaciones++; return mesa; },
+    async copiaCuenta(id) { assert.equal(id,'9'); return copia; },
+    async estado() { return {mesas:{9:mesa}, contexto:mesa.contexto}; },
+    async listar() { return guardados; },
+    async crear(m, producto, cantidad, persona) {
+      assert.equal(m.id,9);
+      guardados.push({...m.contexto, cuentaId:m.id, apertura:m.apertura, nombre:producto.nombre, cantidad, persona, estado:'pendiente'});
+    },
+    coincide(a,b) { return a.usuario === b?.usuario && a.base === b?.base; },
+    async sincronizar() { if (!conectado) throw new TypeError('red caída'); return 0; },
+  };
+  const pantalla = () => vm.runInNewContext(js + `
+    aplicarCuenta=c=>{cuentaActual=c};
+    renderizarChips=()=>{};
+    renderizarPlatos=()=>{};
+    ({cargar,agregarConCantidad,estado:()=>usandoCopia});
+  `, {URLSearchParams, setInterval(){}, setTimeout(){}, clearTimeout(){},
+    window:{location:{search:'?id=9'}, DuvlyContingencia:d, addEventListener(){}},
+    document:{getElementById:id=>nodos[id]??=nodo(), querySelectorAll:()=>[], createElement:nodo},
+    apiGet:async ruta => {
+      if (!conectado) throw new TypeError('red caída');
+      return ruta === '/platos' ? platos : ruta === '/categorias' ? copia.categorias : cuenta;
+    },
+    apiPost:()=>{ throw new Error('No se debe usar el POST sin protección de duplicados'); },
+  });
+  const online = pantalla();
+  await online.cargar();
+  assert.equal(preparaciones, 1);
+  conectado = false;
+  await online.agregarConCantidad(4,1);
+  assert.match(nodos['pedidos-locales'].hijos[0].textContent,/pendiente de sincronizar/);
+  const recargada = pantalla();
+  await recargada.cargar();
+  assert.equal(recargada.estado(), true);
+  await recargada.agregarConCantidad(4,1);
+  assert.equal(guardados.length,2);
+  assert.equal(preparaciones,1);
+});

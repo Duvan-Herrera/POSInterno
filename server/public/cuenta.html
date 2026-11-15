@@ -140,9 +140,9 @@
         <div class="seccion-titulo" style="margin-top:0;">Pedido actual</div>
         <div id="lista-items"></div>
         <div style="margin-top:12px">
-          <button type="button" class="boton secundario" id="preparar-mesa-offline" disabled>Preparar esta mesa para uso offline</button>
           <p id="estado-offline" role="status"></p>
-          <a href="/contingencia.html" id="ir-offline" hidden>Tomar pedidos en contingencia</a>
+          <ul id="pedidos-locales"></ul>
+          <a href="/contingencia.html" id="ver-pendientes" hidden>Revisar pedidos pendientes</a>
         </div>
 
         <div class="fila saldo-cuenta">
@@ -218,58 +218,62 @@
     }
 
     const offline = window.DuvlyContingencia;
-    const botonOffline = document.getElementById('preparar-mesa-offline');
-    const enlaceOffline = document.getElementById('ir-offline');
     const estadoOffline = document.getElementById('estado-offline');
     let mesaPreparada = null;
-    let intentoPreparar = false;
-    let verificarPreparacion = Boolean(offline);
+    let usandoCopia = false;
+    let sincronizacionMesa;
+    let preparacion;
+    let contextoMesa;
+    let guardarOtroPedido = false;
+
     async function mostrarOffline() {
       if (!offline) return;
-      try {
-        const turno = await offline.estado();
-        const mesa = turno?.mesas[cuentaId];
-        mesaPreparada = mesa?.apertura === cuentaActual?.fecha_apertura ? mesa : null;
-        enlaceOffline.hidden = !mesaPreparada;
-        if (mesaPreparada) {
-          enlaceOffline.href = '/contingencia.html?mesa=' + encodeURIComponent(cuentaId);
-          estadoOffline.textContent = 'Modo offline listo para esta mesa en esta tablet.';
-        }
-      } finally { verificarPreparacion = false; }
+      const turno = await offline.estado();
+      const mesa = turno?.mesas[cuentaId];
+      mesaPreparada = mesa && mesa.apertura === cuentaActual?.fecha_apertura ? mesa : null;
+      const pendientes = (await offline.listar()).filter(o => o.cuentaId === Number(cuentaId) &&
+        o.apertura === cuentaActual?.fecha_apertura && offline.coincide(o, contextoMesa || turno?.contexto));
+      const lista = document.getElementById('pedidos-locales');
+      lista.replaceChildren(...pendientes.map(o => {
+        const fila = document.createElement('li');
+        fila.textContent = o.cantidad + ' × ' + o.nombre + ' · ' +
+          (o.estado === 'revision' ? 'Requiere revisión: ' + o.motivo : 'Guardado en esta tablet · pendiente de sincronizar');
+        return fila;
+      }));
+      document.getElementById('ver-pendientes').hidden = !pendientes.some(o => o.estado === 'revision');
+      estadoOffline.textContent = usandoCopia
+        ? 'Sin conexión con el servidor. Podés agregar pedidos; el cobro requiere conexión.'
+        : pendientes.length ? 'Los pedidos guardados se envían automáticamente cuando vuelve la conexión.' : '';
     }
-    botonOffline.onclick = async () => {
-      if (!offline || !cuentaActual) return;
-      botonOffline.disabled = true;
-      intentoPreparar = true;
-      try {
-        await offline.preparar(cuentaActual, platos);
-        await mostrarOffline();
-      } catch (err) { estadoOffline.textContent = err.message; }
-      finally { botonOffline.disabled = false; intentoPreparar = false; }
-    };
-    let salidaProcesada = false;
-    async function volverMesas(event) {
-      event.preventDefault();
-      salidaProcesada = true;
-      if (mesaPreparada || intentoPreparar || verificarPreparacion) { window.location.href = '/'; return false; }
-      try {
-        await apiPost(`/cuentas/${cuentaId}/cerrar-vacia`, {});
-        window.location.href = '/';
-      } catch (err) {
-        salidaProcesada = false;
-        await avisar('No se pudo volver a Mesas: ' + err.message);
+    function sincronizarMesa() {
+      if (!offline) return;
+      if (!sincronizacionMesa) {
+        guardarOtroPedido = false;
+        sincronizacionMesa = offline.sincronizar()
+          .then(n => n || usandoCopia ? cargar() : null)
+          .catch(() => {})
+          .finally(() => {
+            sincronizacionMesa = null;
+            mostrarOffline().catch(() => {});
+            if (guardarOtroPedido) sincronizarMesa();
+          });
       }
+      return sincronizacionMesa;
+    }
+    if (offline) {
+      window.addEventListener('offline', () => {
+        estadoOffline.textContent = 'Sin internet. Los pedidos se guardan en esta tablet; el cobro requiere conexión.';
+      });
+      window.addEventListener('online', sincronizarMesa);
+      window.addEventListener('focus', sincronizarMesa);
+      setInterval(() => { if (!document.hidden) sincronizarMesa(); }, 15000);
+    }
+    function volverMesas(event) {
+      event.preventDefault();
+      // Salir de la pantalla no cierra la mesa. Podría tener pedidos guardados localmente.
+      window.location.href = '/';
       return false;
     }
-    // También cubre atrás del navegador o cerrar la pestaña. El servidor
-    // comprueba dentro de una transacción que no existan platos ni pagos.
-    window.addEventListener('pagehide', () => {
-      if (!salidaProcesada && cuentaId && !mesaPreparada && !verificarPreparacion && !intentoPreparar) {
-        fetch(`/api/cuentas/${cuentaId}/cerrar-vacia`, {
-          method: 'POST', keepalive: true,
-        }).catch(() => {});
-      }
-    });
 
     function actualizarSaldoMostrado(cuenta) {
       const pendientes = cuenta.items.filter((i) => i.estado === 'pendiente');
@@ -298,23 +302,47 @@
 
     async function cargar() {
       const revision = ++revisionCuenta;
-      try {
-        const [cuenta, listaCategorias, listaPlatos] = await Promise.all([
-          apiGet(`/cuentas/${cuentaId}`), apiGet('/categorias'), apiGet('/platos'),
-        ]);
-        if (revision !== revisionCuenta) return;
+      function pintar({cuenta, categorias: listaCategorias, platos: listaPlatos}) {
         categorias = listaCategorias;
         platos = listaPlatos;
         if (!categoriaActiva) categoriaActiva = categorias[0]?.id;
         renderizarChips();
         renderizarPlatos();
         aplicarCuenta(cuenta);
+      }
+      try {
+        const [cuenta, listaCategorias, listaPlatos] = await Promise.all([
+          apiGet(`/cuentas/${cuentaId}`), apiGet('/categorias'), apiGet('/platos'),
+        ]);
+        if (revision !== revisionCuenta) return;
+        usandoCopia = false;
+        preparacion = null;
+        mesaPreparada = null;
+        if (offline && cuenta.estado === 'abierta') preparacion = offline.preparar(cuenta, listaPlatos, listaCategorias)
+          .then(mesa => { if (revision === revisionCuenta) { mesaPreparada = mesa; contextoMesa = mesa.contexto; } return mesa; })
+          .catch(err => {
+            if ([401,403].includes(err.estadoHTTP)) offline.cerrarTurno().catch(() => {});
+            return null;
+          });
+        pintar({cuenta, categorias: listaCategorias, platos: listaPlatos});
         if (offline) {
-          botonOffline.disabled = cuenta.estado !== 'abierta';
-          mostrarOffline().catch(() => { estadoOffline.textContent = 'Almacenamiento offline no disponible.'; });
+          await preparacion;
+          await mostrarOffline().catch(() => {});
+          if (!sincronizacionMesa) sincronizarMesa();
         }
       } catch (err) {
-        if (revision === revisionCuenta) avisoPedido('No se pudo cargar la cuenta: ' + err.message, 'error');
+        if (revision !== revisionCuenta) return;
+        if (offline && (!err.estadoHTTP || err.estadoHTTP >= 500)) {
+          const copia = await offline.copiaCuenta(cuentaId).catch(() => null);
+          if (revision !== revisionCuenta) return;
+          if (copia) {
+            usandoCopia = true;
+            pintar(copia);
+            await mostrarOffline().catch(() => {});
+            return;
+          }
+        }
+        avisoPedido('No se pudo cargar la cuenta: ' + err.message, 'error');
       }
     }
 
@@ -494,6 +522,20 @@
       bloquearEdicionPedido(true);
       avisoPedido(`Agregando ${cantidad} × ${nombre}…`, 'pendiente');
       try {
+        if (offline) {
+          if (cuentaActual.estado !== 'abierta') throw new Error('La cuenta no está abierta.');
+          const mesa = await preparacion || mesaPreparada;
+          if (!mesa) throw new Error('No se pudo guardar en esta tablet. Verificá la conexión y recargá la mesa.');
+          await offline.crear(mesa, { id: precioPlatoId, nombre, precio: precio.precio }, cantidad, personaId);
+          cantidadesPorPlato[platoId] = 1;
+          const contador = document.getElementById(`cant-${platoId}`);
+          if (contador) contador.textContent = '1';
+          await mostrarOffline().catch(() => {});
+          avisoPedido(`Guardado en esta tablet: ${cantidad} × ${nombre}`, 'ok');
+          if (sincronizacionMesa) guardarOtroPedido = true;
+          sincronizarMesa();
+          return;
+        }
         const cuenta = await apiPost(`/cuentas/${cuentaId}/items`, {
           precio_plato_id: precioPlatoId, cantidad, subcuenta_id: personaId,
         });
@@ -674,7 +716,7 @@
       } catch { return Boolean(mesaPreparada); }
     }
     async function abrirModalPago() {
-      if (await pedidosPorRevisar()) {
+      if (editandoPedido || usandoCopia || await pedidosPorRevisar()) {
         await avisar('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
         return;
       }
@@ -801,7 +843,7 @@
     }
 
     async function confirmarPago() {
-      if (await pedidosPorRevisar()) {
+      if (editandoPedido || usandoCopia || await pedidosPorRevisar()) {
         await avisar('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
         return;
       }

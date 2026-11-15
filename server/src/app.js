@@ -123,7 +123,8 @@ app.use('/api', require('./routes/inventario'));
 app.use('/api', require('./routes/reportes'));
 
 // Sirve el frontend estático (HTML/CSS/JS sin build)
-// Pantalla pública sin datos del servidor: el almacenamiento de contingencia vive en esta tablet.
+// Cascarón estático sin datos ni credenciales. Los datos de cuenta siempre pasan por la API.
+app.get('/cuenta-offline-shell', (req, res) => res.sendFile(path.join(__dirname, '../public/cuenta.html')));
 app.get('/contingencia.html', (req, res) => res.sendFile(path.join(__dirname, '../public/contingencia.html')));
 app.use(protegerPaginas);
 app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..','public','reporte-dueno.html')));

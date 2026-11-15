@@ -3,17 +3,17 @@ const API = '/api';
 async function revisarRespuesta(res) {
   if (res.status === 401) {
     window.location.assign('/login.html');
-    throw new Error('Debes iniciar sesión');
+    throw Object.assign(new Error('Debes iniciar sesión'), { estadoHTTP: 401 });
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Error de red');
+    throw Object.assign(new Error(data.error || 'Error de red'), { estadoHTTP: res.status });
   }
   return res.json();
 }
 
 async function apiGet(ruta) {
-  const res = await fetch(`${API}${ruta}`);
+  const res = await fetch(`${API}${ruta}`, { signal: AbortSignal.timeout(8000) });
   return revisarRespuesta(res);
 }
 
