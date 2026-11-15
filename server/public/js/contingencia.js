@@ -10,7 +10,8 @@
       mensaje('Conectate para cargar una mesa. Los pedidos pendientes se conservan para su usuario original.');
       try { identidad = await d.contexto(); } catch {}
     }
-    const mesas = Object.values(turno?.mesas || {}).filter(m => m.copia);
+    const mesas = (await Promise.all(Object.values(turno?.mesas || {}).map(async m =>
+      (await d.copiaCuenta(m.id))?.cuenta.estado === 'abierta' ? m : null))).filter(Boolean);
     el('mesas-recientes').hidden = !mesas.length;
     el('mesas').replaceChildren(...mesas.map(m => {
       const li = document.createElement('li');

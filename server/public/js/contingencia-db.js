@@ -42,24 +42,27 @@
     return local;
   }
   async function preparar(cuenta, platos, categorias = [], actual = null) {
-    if (cuenta.estado !== 'abierta') throw new Error('Solo se puede preparar una cuenta abierta.');
     actual ||= await contexto();
     const anterior = await leer('turno');
     const mesas = anterior?.hasta > Date.now() && coincide(anterior?.contexto, actual) ? { ...anterior.mesas } : {};
+    const previa = mesas[cuenta.id];
+    const mismaCuenta = previa?.apertura === cuenta.fecha_apertura;
     const mesa = { id: cuenta.id, apertura: cuenta.fecha_apertura,
       etiqueta: cuenta.puntos.map(p => p.etiqueta).join(' + ') };
     // No guardar nombres de clientes, notas, sesiones ni información de pagos.
     const copia = {
-      id: cuenta.id, fecha_apertura: cuenta.fecha_apertura, estado: cuenta.estado,
+      id: cuenta.id, fecha_apertura: cuenta.fecha_apertura,
+      estado: mismaCuenta && previa.copia?.estado === 'cerrada' ? 'cerrada' : cuenta.estado,
       puntos: cuenta.puntos.map(p => ({ etiqueta: p.etiqueta })),
       subcuentas: (cuenta.subcuentas || []).map((p,i) => ({ id: p.id, nombre: 'Persona ' + (i + 1) })),
       items: (cuenta.items || []).map(i => ({
-        id: i.id, subcuenta_id: i.subcuenta_id, estado: i.estado, plato_nombre: i.plato_nombre,
+        id: i.id, subcuenta_id: i.subcuenta_id, estado: i.estado === 'pendiente' && mismaCuenta &&
+          previa.copia?.items.some(v => v.id === i.id && v.estado === 'pagado') ? 'pagado' : i.estado, plato_nombre: i.plato_nombre,
         tamano: i.tamano, cantidad: i.cantidad, precio_unitario: i.precio_unitario,
       })),
       pagos: [], saldoPendiente: cuenta.saldoPendiente || 0,
     };
-    mesas[mesa.id] = { ...mesa, copia };
+    mesas[mesa.id] = { ...mesa, copia, revisionCopia: 39 };
     await guardar('turno', {
       contexto: actual, hasta: Date.now() + VIGENCIA, mesas, categorias, platos,
       productos: platos.flatMap(p => p.precios.map(precio => ({
@@ -71,9 +74,12 @@
   }
   async function crear(cuenta, producto, cantidad, subcuentaId = null) {
     const turno = await estado();
-    if ((cuenta.contexto && !coincide(cuenta.contexto, turno?.contexto)) || !turno?.mesas[cuenta.id] || turno.mesas[cuenta.id].apertura !== cuenta.apertura ||
+    if ((cuenta.contexto && !coincide(cuenta.contexto, turno?.contexto)) || !turno?.mesas[cuenta.id] || turno.mesas[cuenta.id].copia?.estado === 'cerrada' || turno.mesas[cuenta.id].apertura !== cuenta.apertura ||
         !Number.isSafeInteger(cantidad) || cantidad < 1 || cantidad > 1000) {
       throw new Error('La mesa no está preparada o la cantidad no es válida.');
+    }
+    if ((await copiaCuenta(cuenta.id))?.cuenta.estado === 'cerrada') {
+      throw new Error('La cuenta ya se cerró.');
     }
     if (!turno.productos.some(p => p.id === producto.id && p.precio === producto.precio)) {
       throw new Error('Este producto cambió. Volvé a preparar la mesa con internet.');
@@ -130,12 +136,53 @@
     return (await listar()).some(o => coincide(o, actual) &&
       o.cuentaId === cuentaId && o.apertura === apertura);
   }
+  // Guardar la intención antes de enviar. Si se pierde la respuesta, no
+  // mostrar esos ítems como cobrables hasta volver a consultar al servidor.
+  async function guardarCobro(cuentaId, operacion, itemIds, confirmado = null) {
+    const clave = 'cobro:' + cuentaId + ':' + operacion;
+    const turno = await estado();
+    const mesa = turno?.mesas[cuentaId];
+    if (!mesa?.copia) return;
+    const anterior = await leer(clave);
+    if (confirmado) {
+      if (!anterior || !coincide(anterior.contexto, turno.contexto) ||
+          anterior.apertura !== mesa.apertura) return;
+    } else if (anterior && coincide(anterior.contexto, turno.contexto) && anterior.apertura === mesa.apertura) {
+      return false;
+    }
+    await guardar(clave, {
+      cuentaId: Number(cuentaId), contexto: turno.contexto, apertura: mesa.apertura, itemIds,
+      confirmado: Boolean(confirmado), cerrada: Boolean(confirmado?.cuentaCerrada),
+    });
+    return true;
+  }
+
+  const limpiarCobroRechazado = (cuentaId, operacion) => quitar('cobro:' + cuentaId + ':' + operacion);
   async function copiaCuenta(id) {
     const turno = await estado();
     const mesa = turno?.mesas[id];
-    return mesa?.copia && turno.categorias && turno.platos
-      ? { cuenta: mesa.copia, categorias: turno.categorias, platos: turno.platos } : null;
+    // Una copia de la fase anterior pudo quedarse pendiente después de un cobro.
+    // No se descartan pedidos de la cola; solo se exige refrescar esa vista.
+    if (mesa?.revisionCopia !== 39 || !mesa.copia || !turno.categorias || !turno.platos) return null;
+    const marcas = (await ejecutar('datos', 'readonly', s => s.getAll()))
+      .filter(m => m?.cuentaId === Number(id) && coincide(m.contexto, turno.contexto) && m.apertura === mesa.apertura);
+    const noCobrables = new Set(marcas.flatMap(m => m.itemIds));
+    const pagados = new Set(marcas.filter(m => m.confirmado).flatMap(m => m.itemIds));
+    const cuenta = {
+      ...mesa.copia,
+      estado: marcas.some(m => m.cerrada)
+        ? 'cerrada' : mesa.copia.estado,
+      items: mesa.copia.items.flatMap(item => {
+        if (pagados.has(item.id) && item.estado === 'pendiente') return [{ ...item, estado: 'pagado' }];
+        return noCobrables.has(item.id) && item.estado === 'pendiente' ? [] : [item];
+      }),
+      cobroPorVerificar: mesa.copia.items.some(i =>
+        i.estado === 'pendiente' && noCobrables.has(i.id) && !pagados.has(i.id)),
+    };
+    cuenta.saldoPendiente = cuenta.items.filter(i => i.estado === 'pendiente')
+      .reduce((total, i) => total + i.precio_unitario * i.cantidad, 0);
+    return { cuenta, categorias: turno.categorias, platos: turno.platos };
   }
-  window.DuvlyContingencia = { preparar, copiaCuenta, estado, crear, sincronizar, contexto,
+  window.DuvlyContingencia = { preparar, copiaCuenta, guardarCobro, limpiarCobroRechazado, estado, crear, sincronizar, contexto,
     listar, coincide, hayPedidos, descartarConflicto, cerrarTurno: () => quitar('turno') };
 })();

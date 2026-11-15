@@ -242,7 +242,7 @@
       }));
       document.getElementById('ver-pendientes').hidden = !pendientes.some(o => o.estado === 'revision');
       estadoOffline.textContent = usandoCopia
-        ? 'Sin conexión con el servidor. Podés agregar pedidos; el cobro requiere conexión.'
+        ? (cuentaActual?.cobroPorVerificar ? 'Hay un cobro por verificar al reconectar. ' : '') + 'Sin conexión con el servidor. Podés agregar pedidos; el cobro requiere conexión.'
         : pendientes.length ? 'Los pedidos guardados se envían automáticamente cuando vuelve la conexión.' : '';
     }
     function sincronizarMesa() {
@@ -318,7 +318,7 @@
         usandoCopia = false;
         preparacion = null;
         mesaPreparada = null;
-        if (offline && cuenta.estado === 'abierta') preparacion = offline.preparar(cuenta, listaPlatos, listaCategorias)
+        if (offline) preparacion = offline.preparar(cuenta, listaPlatos, listaCategorias)
           .then(mesa => { if (revision === revisionCuenta) { mesaPreparada = mesa; contextoMesa = mesa.contexto; } return mesa; })
           .catch(err => {
             if ([401,403].includes(err.estadoHTTP)) offline.cerrarTurno().catch(() => {});
@@ -343,6 +343,9 @@
           }
         }
         avisoPedido('No se pudo cargar la cuenta: ' + err.message, 'error');
+        if (offline && (!err.estadoHTTP || err.estadoHTTP >= 500)) {
+          estadoOffline.textContent = 'Conectate y abrí esta mesa una vez para actualizar su copia. Los pedidos guardados no se borran.';
+        }
       }
     }
 
@@ -842,7 +845,14 @@
       }
     }
 
+    let enviandoCobro = false;
     async function confirmarPago() {
+      if (enviandoCobro) return;
+      enviandoCobro = true;
+      try { await ejecutarConfirmacionPago(); }
+      finally { enviandoCobro = false; }
+    }
+    async function ejecutarConfirmacionPago() {
       if (editandoPedido || usandoCopia || await pedidosPorRevisar()) {
         await avisar('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
         return;
@@ -878,11 +888,26 @@
         sessionStorage.setItem(pendienteKey, JSON.stringify(pendiente));
       }
 
+      let marcaNueva = false;
       try {
+        ++revisionCuenta;
+        await preparacion;
+        if (offline?.guardarCobro) marcaNueva = await offline.guardarCobro(Number(cuentaId), pendiente.id, seleccionados);
         const resultado = await apiPost(`/cuentas/${cuentaId}/pagar`, {
           item_ids: seleccionados,
           metodos,
           operacion_id: pendiente.id,
+        });
+        ++revisionCuenta;
+        const idsPagados = new Set(seleccionados);
+        const items = cuentaActual.items.map(item =>
+          idsPagados.has(item.id) ? { ...item, estado: 'pagado' } : item);
+        if (offline?.guardarCobro) await offline.guardarCobro(Number(cuentaId), pendiente.id, seleccionados, resultado)
+          .catch(() => {});
+        aplicarCuenta({ ...cuentaActual, items,
+          estado: resultado.cuentaCerrada ? 'cerrada' : cuentaActual.estado,
+          saldoPendiente: items.filter(i => i.estado === 'pendiente')
+            .reduce((total, i) => total + i.precio_unitario * i.cantidad, 0),
         });
         sessionStorage.removeItem(pendienteKey);
         cerrarModalPago();
@@ -893,6 +918,9 @@
           cargar();
         }
       } catch (err) {
+        if (marcaNueva && [401,403].includes(err.estadoHTTP)) {
+          await offline.limpiarCobroRechazado(Number(cuentaId), pendiente.id).catch(() => {});
+        }
         document.getElementById('modal-error').textContent = err.message;
       }
     }

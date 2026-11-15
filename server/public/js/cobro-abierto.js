@@ -68,7 +68,13 @@
       const pendiente = previo?.firma === firma ? previo : {firma,id:crypto.randomUUID()};
       actual.pendiente = pendiente;
       try { sessionStorage.setItem(llave,JSON.stringify(pendiente)); } catch {}
+      const offline = window.DuvlyContingencia;
+      if (offline?.hayPedidos && await offline.hayPedidos(actual.cuenta.id, actual.cuenta.fecha_apertura)) {
+        throw new Error('Antes de cobrar, sincronizá o revisá los pedidos guardados en esta tablet.');
+      }
+      if (offline?.guardarCobro) await offline.guardarCobro(actual.cuenta.id, pendiente.id, item_ids);
       resultado = await apiPost('/cuentas/' + actual.cuenta.id + '/pagar',{item_ids,metodos,operacion_id:pendiente.id});
+      if (offline?.guardarCobro) await offline.guardarCobro(actual.cuenta.id, pendiente.id, item_ids, resultado).catch(() => {});
       try { sessionStorage.removeItem(llave); } catch {}
     } catch (err) {
       error.textContent = err.message + ' Si el cobro no se confirmó, reintentá con la misma selección y montos.';

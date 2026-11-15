@@ -91,6 +91,29 @@ test('la tablet conserva los pedidos al recargar y separa usuario, base y confli
   const mesa = await primera.preparar({ id: 1, estado:'abierta', fecha_apertura:'2026-11-15 12:00:00',
     puntos:[{etiqueta:'Mesa 1'}] },
     [{ nombre:'H2O', categoria_nombre:'Refrescos', precios:[{ id:2, precio:1500, tamano:'único' }] }]);
+  const fijar = async (id, estado = 'abierta') => primera.preparar({
+    id, estado, fecha_apertura:'2026-11-15 12:00:00', puntos:[{etiqueta:'Mesa'}],
+    items:[{ id:101, estado:'pendiente', precio_unitario:1500, cantidad:1 },
+           { id:102, estado:'pendiente', precio_unitario:2000, cantidad:1 }],
+  }, [{ nombre:'H2O', precios:[{ id:2, precio:1500, tamano:'único' }] }]);
+  await fijar(1);
+  await fijar(2);
+  const idCobro = randomUUID();
+  await primera.guardarCobro(1, idCobro, [101]);
+  const sinRespuesta = (await abrir().copiaCuenta(1)).cuenta;
+  assert.equal(sinRespuesta.cobroPorVerificar, true);
+  assert.equal(sinRespuesta.saldoPendiente, 2000);
+  await primera.guardarCobro(1, idCobro, [101], { cuentaCerrada:false });
+  const cobrada = (await abrir().copiaCuenta(1)).cuenta;
+  assert.equal(cobrada.items[0].estado, 'pagado');
+  assert.equal(cobrada.cobroPorVerificar, false);
+  assert.equal(cobrada.saldoPendiente, 2000);
+  assert.equal((await primera.copiaCuenta(2)).cuenta.saldoPendiente, 3500);
+  const cierre = randomUUID();
+  await primera.guardarCobro(2, cierre, [101,102]);
+  await primera.guardarCobro(2, cierre, [101,102], { cuentaCerrada:true });
+  assert.equal((await abrir().copiaCuenta(2)).cuenta.estado, 'cerrada');
+  await assert.rejects(primera.crear({id:2,apertura:mesa.apertura}, {id:2,precio:1500}, 1));
   red = false;
   const primero = await primera.crear(mesa, { id:2, nombre:'H2O', precio:1500 }, 2);
   await assert.rejects(primera.sincronizar(), /sin red/);
