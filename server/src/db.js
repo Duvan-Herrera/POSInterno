@@ -360,6 +360,8 @@ async function iniciar() {
   if (await aplicarCatalogoBar(codigoRestaurante, transaccion)) console.log('Catálogo de bar aplicado');
   const { organizarBar } = require('./catalogos/organizarBar');
   if (await organizarBar(codigoRestaurante, transaccion)) console.log('Secciones de bebidas actualizadas');
+  const { completarBebidas } = require('./catalogos/completarBebidas');
+  if (await completarBebidas(codigoRestaurante, transaccion)) console.log('Bebidas adicionales cargadas');
 }
 
 module.exports = { db, pool, iniciar, transaccion, verificarIdentidadRestaurante };
