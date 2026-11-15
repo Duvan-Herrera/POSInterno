@@ -28,15 +28,17 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
   }
   const nav = document.querySelector('.nav');
   if (nav) {
-    if (user.rol === 'dueno' && !nav.querySelector('a[href="/restaurantes.html"]')) {
-      const restaurantes = document.createElement('a');
-      restaurantes.href = '/restaurantes.html';
-      restaurantes.textContent = 'Reportes de restaurantes';
-      nav.prepend(restaurantes);
-    }
-    if (user.rol === 'dueno' && !nav.querySelector('a[href="/reporte-dueno.html"]')) {
-      const reportes = document.createElement('a'); reportes.href = '/reporte-dueno.html';
-      reportes.textContent = 'Reportes'; nav.appendChild(reportes);
+    if (user.rol === 'dueno') {
+      const enlaces = [...nav.querySelectorAll('a[href="/restaurantes.html"], a[href="/reporte-dueno.html"]')];
+      const reportes = enlaces.find(a => a.classList.contains('activo')) || enlaces[0] || document.createElement('a');
+      enlaces.filter(a => a !== reportes).forEach(a => a.remove());
+      reportes.href = '/restaurantes.html';
+      reportes.textContent = 'Reportes';
+      if (['/restaurantes.html','/reporte-dueno.html'].includes(location.pathname)) {
+        reportes.classList.add('activo');
+        reportes.setAttribute('aria-current','page');
+      }
+      if (!enlaces.includes(reportes)) nav.prepend(reportes);
     }
     if (['administrador', 'mesero'].includes(user.rol)) {
       const abiertas = document.createElement('a');
