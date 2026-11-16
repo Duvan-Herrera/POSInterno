@@ -35,7 +35,14 @@
     @media(max-width:480px){main{padding:28px 23px;border-radius:20px}h1{font-size:31px}}
     .recordar-correo{display:flex;gap:9px;align-items:center;font-size:13px;color:#617386;margin-top:14px;cursor:pointer}
     .recordar-correo input{width:16px;height:16px;accent-color:#53657b}
+    html[data-tema="cafe"]{--ocean:#684830;--turquoise:#79583f;--coral:#79583f;--ink:#392b22}
+    html[data-tema="cafe"] body{background:linear-gradient(145deg,#f4eae0,#fdfbf8 62%,#fff)}
+    html[data-tema="cafe"] .brand-icon{background:var(--ocean)}
+    html[data-tema="cafe"] :is(.tagline,.subtitulo,.campo,.recordar,.recordar-correo,.ayuda,.pie){color:#684830}
+    html[data-tema="cafe"] :is(input[type=email],input[type=password],.login-clave input[type=text],.login-clave button){background:#fffaf5;border-color:#d5c2af;color:var(--ink)}
   </style>
+  <script src="/config-restaurante.js"></script>
+  <script>if (window.DUVLY_RESTAURANTE?.tema === 'cafe') document.documentElement.dataset.tema = 'cafe';</script>
   <link rel="manifest" href="/app.webmanifest">
   <link rel="apple-touch-icon" href="/app-icon.png">
   <script src="/js/pwa.js" defer></script>

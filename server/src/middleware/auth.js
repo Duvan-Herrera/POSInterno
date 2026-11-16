@@ -1,3 +1,4 @@
+const { restaurante } = require('../configRestaurante');
 const { buscarSesion } = require('../services/authService');
 
 function cookies(req) {
@@ -36,6 +37,7 @@ function protegerPaginas(req, res, next) {
       if (usuario.rol !== 'dueno' && ['/restaurantes.html', '/reporte-dueno.html'].includes(req.path)) {
         return res.status(403).send('Solo el dueño puede acceder a esta pantalla');
       }
+      if (restaurante.soloAdministradores && usuario.rol !== 'dueno' && req.path === '/usuarios.html') return res.redirect('/');
       if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(req.path)) {
         return res.status(403).send('Sin permisos para esta pantalla');
       }

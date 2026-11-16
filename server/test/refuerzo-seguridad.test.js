@@ -82,6 +82,7 @@ test('la clave asignada al crear queda definitiva y el restablecimiento sigue si
     module: mod,
     require(nombre) {
       if (nombre === 'express') return { Router: () => router };
+      if (nombre === '../configRestaurante') return require('../src/configRestaurante');
       if (nombre === '../db') return {db};
       if (nombre === '../middleware/auth') return { permitir: () => () => {} };
       if (nombre === '../services/authService') return require('../src/services/authService');

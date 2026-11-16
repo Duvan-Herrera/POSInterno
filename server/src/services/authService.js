@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { promisify } = require('util');
 const { db } = require('../db');
+const { restaurante } = require('../configRestaurante');
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -46,9 +47,10 @@ async function crearSesion(usuarioId, recordar = false) {
 
 async function buscarSesion(token) {
   if (!/^[a-f0-9]{64}$/.test(token || '')) return null;
-  return db.get(`SELECT u.id, u.nombre, u.email, u.rol, u.password_temporal
+  const usuario = await db.get(`SELECT u.id, u.nombre, u.email, u.rol, u.password_temporal
     FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
     WHERE s.token_hash = $1 AND s.vence_en > NOW() AND u.activo = TRUE AND u.eliminado = FALSE`, [tokenHash(token)]);
+  return restaurante.soloAdministradores && usuario?.rol === 'mesero' ? null : usuario;
 }
 
 async function revocarSesion(token) {

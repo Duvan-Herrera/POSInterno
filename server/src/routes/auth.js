@@ -6,6 +6,11 @@ const { ROLES, REMEMBER_SESSION_MS, emailNormalizado, hashPassword, verificarPas
   crearSesion, revocarSesion } = require('../services/authService');
 
 const router = express.Router();
+const { restaurante } = require('../configRestaurante');
+function permiteAsignar(actor, rol) {
+  if (restaurante.soloAdministradores) return actor === 'dueno' && rol === 'administrador';
+  return rol === 'mesero' || (rol === 'administrador' && actor === 'dueno');
+}
 const { reservarIntento } = require('../services/limiteAcceso');
 const { exigirCambioReal } = require('../middleware/auth');
 
@@ -34,7 +39,7 @@ router.post('/auth/login', async (req, res, next) => {
     // Ejecuta la misma verificación para cuentas que no existen.
     const hashDeRelleno = 'scrypt-v2:' + '0'.repeat(32) + ':' + '0'.repeat(128);
     const coincide = await verificarPassword(password, user?.password_hash || hashDeRelleno);
-    const good = user && coincide;
+    const good = user && coincide && !(restaurante.soloAdministradores && user.rol === 'mesero');
     if (!good) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
     const recordar = user.rol === 'mesero' && !user.password_temporal && req.body.recordar === true;
     const token = await crearSesion(user.id, recordar);
@@ -82,6 +87,7 @@ router.post('/auth/cambiar-password', autenticar, async (req, res, next) => {
 
 router.get('/usuarios', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
+    if (restaurante.soloAdministradores && req.usuario.rol !== 'dueno') return res.json([]);
     const sql = req.usuario.rol === 'dueno'
       ? 'SELECT id, nombre, email, rol, activo FROM usuarios WHERE eliminado = FALSE ORDER BY id'
       : "SELECT id, nombre, email, rol, activo FROM usuarios WHERE rol = 'mesero' AND eliminado = FALSE ORDER BY id";
@@ -104,7 +110,7 @@ async function usuarioGestionable(req, res) {
   if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: 'Identificador inválido' }); return null; }
   const target = await db.get('SELECT id, rol, activo, eliminado FROM usuarios WHERE id = $1', [id]);
   if (!target || target.eliminado) { res.status(404).json({ error: 'Usuario no encontrado' }); return null; }
-  if (target.rol === 'dueno' || (req.usuario.rol === 'administrador' && target.rol !== 'mesero') || id === req.usuario.id) {
+  if (target.rol === 'dueno' || (req.usuario.rol === 'administrador' && (restaurante.soloAdministradores || target.rol !== 'mesero')) || id === req.usuario.id) {
     res.status(403).json({ error: 'No tienes permiso para modificar este usuario' }); return null;
   }
   return target;
@@ -114,7 +120,7 @@ router.post('/usuarios', autenticar, exigirCambioReal, permitir('administrador',
   try {
     const { nombre, email, password, rol } = req.body;
     const validado = validarDatos(nombre, email);
-    if (!['mesero', 'administrador'].includes(rol) || (req.usuario.rol === 'administrador' && rol !== 'mesero')) {
+    if (!permiteAsignar(req.usuario.rol, rol)) {
       return res.status(400).json({ error: 'Datos de usuario inválidos' });
     }
     const hash = await hashPassword(password);
@@ -152,7 +158,7 @@ router.patch('/usuarios/:id', autenticar, exigirCambioReal, permitir('administra
     const target = await usuarioGestionable(req, res); if (!target) return;
     const { nombre, email, rol } = req.body || {};
     const validado = validarDatos(nombre, email);
-    if (!['mesero', 'administrador'].includes(rol) || (req.usuario.rol === 'administrador' && rol !== 'mesero')) {
+    if (!permiteAsignar(req.usuario.rol, rol)) {
       return res.status(403).json({ error: 'No puedes asignar ese rol' });
     }
     const row = await transaccion(async (tx) => {

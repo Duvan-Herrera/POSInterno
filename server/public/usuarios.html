@@ -14,7 +14,7 @@
       <p>Creá accesos individuales y controlá quién puede ingresar al sistema. Cada persona tendrá su propio correo y contraseña.</p>
     </header>
     <div class="usuarios-columns">
-      <section class="usuarios-panel"><h2>Nuevo colaborador</h2><p class="panel-ayuda">Completá los datos para crear una cuenta.</p>
+      <section class="usuarios-panel" id="panel-nuevo"><h2>Nuevo colaborador</h2><p class="panel-ayuda">Completá los datos para crear una cuenta.</p>
         <form id="nuevo">
           <label for="nombre">Nombre completo<input id="nombre" required maxlength="120"></label>
           <label for="email">Correo electrónico<input id="email" type="email" required maxlength="254"></label>
@@ -22,7 +22,7 @@
             <small id="requisito-clave">Mínimo 10 caracteres.</small>
             <span class="campo-password"><input id="password" aria-describedby="requisito-clave" type="password" autocomplete="new-password" required minlength="10"><button type="button" onclick="verClave('password',this)">Ver</button></span>
           </label>
-          <label for="rol">Rol de acceso<select id="rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
+          <label for="rol" id="campo-rol">Rol de acceso<select id="rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
           <button class="boton" type="submit">+ Crear colaborador</button>
           <p id="mensaje" role="status"></p>
         </form>
@@ -35,7 +35,7 @@
       <form id="form-editar">
         <label>Nombre completo<input id="editar-nombre" required maxlength="120"></label>
         <label>Correo electrónico<input id="editar-email" type="email" required maxlength="254"></label>
-        <label>Rol<select id="editar-rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
+        <label id="campo-editar-rol">Rol<select id="editar-rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
         <p id="editar-error" role="alert"></p>
         <div class="acciones"><button type="button" onclick="cerrarModalEditar()">Cancelar</button><button class="principal" type="submit">Guardar cambios</button></div>
       </form>
@@ -56,6 +56,16 @@
   <script>
     let usuarioEditando = null;
     let rolActual = null;
+    const soloAdministradores = window.DUVLY_RESTAURANTE?.soloAdministradores === true;
+    if (soloAdministradores) {
+      for (const id of ['rol', 'editar-rol']) {
+        const campo = document.getElementById(id);
+        campo.querySelector('option[value="mesero"]').remove();
+        campo.value = 'administrador';
+      }
+      document.getElementById('campo-rol').hidden = true;
+      document.getElementById('campo-editar-rol').hidden = true;
+    }
     function verClave(id, boton) {
       const campo = document.getElementById(id); campo.type = campo.type === 'password' ? 'text' : 'password';
       boton.textContent = campo.type === 'password' ? 'Ver' : 'Ocultar';
@@ -79,7 +89,7 @@
       usuarioEditando = u.id;
       document.querySelector('#editar-nombre').value = u.nombre;
       document.querySelector('#editar-email').value = u.email;
-      document.querySelector('#editar-rol').value = u.rol;
+      document.querySelector('#editar-rol').value = soloAdministradores ? 'administrador' : u.rol;
       document.querySelector('#editar-rol').disabled = rolActual === 'administrador';
       document.querySelector('#editar-error').textContent = '';
       document.querySelector('#modal-editar').hidden = false;
@@ -110,7 +120,8 @@
         volver.href = yo.rol === 'dueno' ? '/restaurantes.html' : '/';
         volver.textContent = yo.rol === 'dueno' ? 'Restaurantes' : 'Mesas';
       }
-      if (yo.rol === 'administrador') document.querySelector('#rol').innerHTML = '<option value="mesero">Mesero</option>';
+      if (soloAdministradores && yo.rol !== 'dueno') { location.replace('/'); return; }
+      if (!soloAdministradores && yo.rol === 'administrador') document.querySelector('#rol').innerHTML = '<option value="mesero">Mesero</option>';
       const usuarios = await apiGet('/usuarios');
       const lista = document.querySelector('#usuarios');
       lista.replaceChildren();

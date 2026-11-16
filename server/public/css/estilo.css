@@ -468,3 +468,24 @@ html[data-tema] :is(#modal-recibo,#modal-prefactura) .recibo :is(p,span,strong,h
 }
 
 html[data-inventario="no"] :is(a[href="/inventario.html"], a[href="/informe-inventario.html"], #programacion-inventario, .agregar-punto-zona) {display:none !important;}
+
+/* Sodas Núñez · marfil y café suave. */
+html[data-tema="cafe"] {
+  --duvly-fondo:#faf6f0; --duvly-superficie:#fffdf9; --duvly-borde:#dbcbb9;
+  --duvly-acento:#79583f; --duvly-texto:#392b22; color-scheme:light;
+}
+html[data-tema="cafe"] :is(.barra-superior,.fila,.tarjeta.libre,.modal,.nav.menu-abierto) {
+  background:var(--duvly-superficie); color:var(--duvly-texto); border-color:var(--duvly-borde);
+}
+html[data-tema="cafe"] .tarjeta.ocupada {background:#f0e2d3;color:#392b22;border-color:#aa8b70;}
+html[data-tema="cafe"] .tarjeta.unida {border-color:var(--duvly-acento);}
+html[data-tema="cafe"] :is(.marca,.nav a,.seccion-titulo,.total-grande,.menu-toggle) {color:var(--duvly-texto);}
+html[data-tema="cafe"] .nav a.activo {border-color:var(--duvly-acento);}
+html[data-tema="cafe"] .boton:not(.peligro):not(.secundario):not(.advertencia) {
+  background:var(--duvly-acento);color:#fff;border-color:var(--duvly-acento);
+}
+html[data-tema="cafe"] :is(.boton.secundario,.nav button.nav-salir,.menu-toggle,input,select,textarea) {
+  background:#fffdf9;color:var(--duvly-texto);border-color:var(--duvly-borde);
+}
+html[data-tema="cafe"] :is(.pill.pendiente,.pill.medio) {background:#f0e2d3;color:#5c3e2a;}
+#campo-rol[hidden],#campo-editar-rol[hidden] {display:none!important;}

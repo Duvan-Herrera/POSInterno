@@ -56,7 +56,7 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
     cuenta.href = '/mi-cuenta.html';
     cuenta.textContent = 'Mi cuenta';
     nav.appendChild(cuenta);
-    if (['dueno', 'administrador'].includes(user.rol)) {
+    if (user.rol === 'dueno' || (user.rol === 'administrador' && window.DUVLY_RESTAURANTE?.soloAdministradores !== true)) {
       const admin = document.createElement('a');
       admin.href = '/usuarios.html';
       admin.textContent = 'Usuarios';

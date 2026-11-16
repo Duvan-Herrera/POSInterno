@@ -25,7 +25,7 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/config-restaurante.js', (req, res) => {
-  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
+  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario, soloAdministradores:restaurante.soloAdministradores === true })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
 });
 app.get('/app.webmanifest', (req, res) => {
   const color = restaurante.color;
