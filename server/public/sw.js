@@ -1,4 +1,4 @@
-const CACHE = 'duvly-contingencia-v4';
+const CACHE = 'duvly-contingencia-v6';
 const ARCHIVOS = ['/contingencia.html', '/cuenta-offline-shell', '/js/contingencia-db.js',
   '/js/contingencia.js', '/js/pwa.js', '/js/rotulos.js', '/config-restaurante.js',
   '/js/tema.js', '/js/api.js', '/js/nav.js', '/js/dialogos.js', '/css/estilo.css'];

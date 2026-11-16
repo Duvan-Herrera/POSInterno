@@ -1,9 +1,5 @@
 const { timingSafeEqual } = require('node:crypto');
-const locales = Object.freeze([
-  { id:'rancho', nombre:'Rancho del Marisco', tema:'marino', env:'DUVLY_URL_RANCHO' },
-  { id:'aqui_es', nombre:'Bar y Restaurante Aquí Es', tema:'naranja', env:'DUVLY_URL_AQUI_ES' },
-  { id:'cancha', nombre:'SportBar La Cancha', tema:'deportivo', env:'DUVLY_URL_CANCHA' },
-]);
+const { locales } = require('../configRestaurante');
 
 function rangoValido(inicio, fin) {
   const valido = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&

@@ -55,12 +55,14 @@
     <div class="seccion-titulo" id="titulo-grafico">Evolución de ventas</div>
     <div id="grafico-ventas" class="grafico"></div>
 
+    <section id="programacion-inventario">
     <div class="seccion-titulo">Envío automático de reporte de inventario</div>
     <p id="correo-restaurante" style="color:#526174;font-size:14px">Los destinatarios se pueden escribir y cambiar aquí mismo. No necesitan confirmar nada.</p>
     <div id="lista-configs"></div>
 
     <div class="fila" style="flex-direction:column; align-items:stretch; gap:8px;">
-      <input type="text" id="nombre-config" placeholder="Nombre (ej. Pedido de licores)">
+      <label for="nombre-config">Nombre del reporte</label>
+      <input type="text" id="nombre-config">
       <select id="dia-config">
         <option value="lunes">Lunes</option>
         <option value="martes">Martes</option>
@@ -72,12 +74,13 @@
       </select>
       <input type="time" id="hora-config" value="06:00">
       <label for="correos-config">Correo destinatario (puedes escribir hasta cinco, separados por coma)</label>
-      <input id="correos-config" type="text" inputmode="email" autocomplete="off" placeholder="gerencia@gmail.com" maxlength="1300" />
+      <input id="correos-config" type="text" inputmode="email" autocomplete="off" maxlength="1300" />
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button id="guardar-config" class="boton pequeno" onclick="crearConfig()">Guardar y programar</button>
         <button id="cancelar-edicion" class="boton secundario pequeno" onclick="cancelarEdicion()" style="display:none">Cancelar edición</button>
       </div>
     </div>
+    </section>
   </div>
 
   <script src="/js/rotulos.js"></script>
@@ -340,7 +343,7 @@
     }
 
     cambiarPeriodoVentas();
-    cargarConfigs();
+    if (window.DUVLY_RESTAURANTE?.inventario !== false) cargarConfigs();
   </script>
 </body>
 </html>

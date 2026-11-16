@@ -466,3 +466,5 @@ html[data-tema] :is(#modal-recibo,#modal-prefactura) .recibo :is(p,span,strong,h
 @media print {
   html[data-tema] #modal-recibo .recibo {border:0}
 }
+
+html[data-inventario="no"] :is(a[href="/inventario.html"], a[href="/informe-inventario.html"], #programacion-inventario, .agregar-punto-zona) {display:none !important;}

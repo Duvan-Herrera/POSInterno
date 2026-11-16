@@ -5,7 +5,7 @@ const { inicializarTareasProgramadas } = require('./services/cronService');
 
 async function arrancar() {
   await iniciar();
-  await inicializarTareasProgramadas();
+  if (require('./configRestaurante').restaurante.inventario) await inicializarTareasProgramadas();
 
   const PORT = process.env.PORT || 3000;
   app.listen(PORT, () => {

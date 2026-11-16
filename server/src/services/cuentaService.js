@@ -2,6 +2,7 @@ const { descontarBar, devolverBar } = require('./stockBar');
 const { db, transaccion } = require('../db');
 const { descontarInsumosPorPlato, devolverInsumosPorPlato } = require('./inventarioService');
 const { createHash } = require('node:crypto');
+const { restaurante } = require('../configRestaurante');
 
 function huellaPago(cuentaId, itemIds, metodos) {
   return createHash('sha256').update(JSON.stringify({
@@ -171,7 +172,7 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
       if (!subcuenta) throw errorPedido('La persona no pertenece a esta cuenta');
     }
     let consumoBar = null;
-    if (precioPlato.insumo_bar_id) {
+    if (restaurante.inventario && precioPlato.insumo_bar_id) {
       try {
         consumoBar = await descontarBar(tx, precioPlato.insumo_bar_id, precioPlato.modo_bar, cantidad);
       } catch (err) {
@@ -191,13 +192,13 @@ async function agregarItem(cuentaId, precioPlatoId, cantidad, notas, subcuentaId
         cantidad,
         precioPlato.precio,
         notas || null,
-        precioPlato.insumo_bar_id || null,
+        restaurante.inventario ? precioPlato.insumo_bar_id || null : null,
         consumoBar,
       ]
     )
   ).lastInsertRowid;
 
-    if (!precioPlato.insumo_bar_id) await descontarInsumosPorPlato(precioPlato.plato_id, cantidad, tx);
+    if (restaurante.inventario && !precioPlato.insumo_bar_id) await descontarInsumosPorPlato(precioPlato.plato_id, cantidad, tx);
     if (operacion) await tx.run('INSERT INTO operaciones_pedido (id, huella, item_id) VALUES ($1,$2,$3)',
       [operacion.id, huella, itemId]);
     return itemId;
@@ -338,8 +339,8 @@ async function quitarItem(itemId) {
       throw new Error('Solo se pueden quitar items que todavía no se han cobrado');
     }
 
-    if (item.insumo_bar_id) await devolverBar(tx, item);
-    else await devolverInsumosPorPlato(item.plato_id, item.cantidad, tx);
+    if (restaurante.inventario && item.insumo_bar_id) await devolverBar(tx, item);
+    else if (restaurante.inventario) await devolverInsumosPorPlato(item.plato_id, item.cantidad, tx);
 
     await tx.run('DELETE FROM items_cuenta WHERE id = $1', [itemId]);
   });

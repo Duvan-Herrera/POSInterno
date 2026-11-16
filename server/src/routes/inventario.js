@@ -8,31 +8,14 @@ const router = express.Router();
 
 router.get('/insumos', async (req, res) => {
   const insumos = await db.all(
-    `SELECT i.*, p.nombre AS proveedor_nombre,
+    `SELECT i.*,
        (SELECT pp.precio FROM precios_plato pp WHERE pp.insumo_bar_id=i.id
         AND pp.modo_bar='botella' AND pp.disponible=1 ORDER BY pp.id LIMIT 1) AS bar_precio_botella
-     FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
+     FROM insumos i
      WHERE i.activo = 1
      ORDER BY i.categoria, i.nombre`
   );
   res.json(insumos);
-});
-
-router.get('/proveedores', async (req, res) => {
-  res.json(await db.all('SELECT * FROM proveedores'));
-});
-
-router.post('/proveedores', async (req, res) => {
-  const { nombre, contacto, telefono } = req.body;
-  if (!nombre) return res.status(400).json({ error: 'nombre es obligatorio' });
-  const id = (
-    await db.run('INSERT INTO proveedores (nombre, contacto, telefono) VALUES ($1,$2,$3) RETURNING id', [
-      nombre,
-      contacto || null,
-      telefono || null,
-    ])
-  ).lastInsertRowid;
-  res.status(201).json({ id });
 });
 
 // Consumo interno (el dueño se toma algo): descuenta stock real, NO cuenta como venta
@@ -173,7 +156,7 @@ router.get('/reportes-inventario-enviados', async (req, res) => {
 
 // Crea un nuevo producto para trackear en inventario (ej. una marca de cerveza)
 router.post('/insumos', async (req, res) => {
-  const { nombre, unidad_medida, categoria, proveedor_id, stock_actual } = req.body;
+  const { nombre, unidad_medida, categoria, stock_actual } = req.body;
   if (!nombre || !unidad_medida || !categoria) {
     return res
       .status(400)
@@ -193,9 +176,9 @@ router.post('/insumos', async (req, res) => {
   const inicial = stock_actual || 0;
   const id = (
     await db.run(
-      `INSERT INTO insumos (nombre, unidad_medida, categoria, proveedor_id, stock_actual, stock_inicial)
-       VALUES ($1,$2,$3,$4,$5,$5) RETURNING id`,
-      [nombre.trim(), unidad_medida, categoria, proveedor_id || null, inicial]
+      `INSERT INTO insumos (nombre, unidad_medida, categoria, stock_actual, stock_inicial)
+       VALUES ($1,$2,$3,$4,$4) RETURNING id`,
+      [nombre.trim(), unidad_medida, categoria, inicial]
     )
   ).lastInsertRowid;
 
@@ -237,14 +220,13 @@ router.put('/insumos/:id/bar', async (req,res) => {
 
 // Edita nombre/categoría/unidad y corrige el stock inicial si hubo un error al crearlo
 router.put('/insumos/:id', async (req, res) => {
-  const { nombre, categoria, unidad_medida, stock_actual, proveedor_id } = req.body;
+  const { nombre, categoria, unidad_medida, stock_actual } = req.body;
   const insumo = await db.get('SELECT * FROM insumos WHERE id = $1', [req.params.id]);
   if (!insumo) return res.status(404).json({ error: 'Producto no encontrado' });
 
   const nombreFinal = nombre ? nombre.trim() : insumo.nombre;
   const categoriaFinal = categoria || insumo.categoria;
   const unidadFinal = insumo.bar_gestionado ? insumo.unidad_medida : unidad_medida || insumo.unidad_medida;
-  const proveedorFinal = proveedor_id === undefined ? insumo.proveedor_id : proveedor_id || null;
 
   if (nombreFinal.toLowerCase() !== insumo.nombre.toLowerCase()) {
     const existente = await db.get(
@@ -269,17 +251,17 @@ router.put('/insumos/:id', async (req, res) => {
     }
     await db.run(
       `UPDATE insumos
-       SET nombre = $1, categoria = $2, unidad_medida = $3, proveedor_id = $4,
-           stock_actual = $5, stock_inicial = $5, unidades_vendidas = 0, consumo_interno = 0
-       WHERE id = $6`,
-      [nombreFinal, categoriaFinal, unidadFinal, proveedorFinal, nuevoStock, req.params.id]
+       SET nombre = $1, categoria = $2, unidad_medida = $3,
+           stock_actual = $4, stock_inicial = $4, unidades_vendidas = 0, consumo_interno = 0
+       WHERE id = $5`,
+      [nombreFinal, categoriaFinal, unidadFinal, nuevoStock, req.params.id]
     );
   } else {
     await db.run(
       `UPDATE insumos
-       SET nombre = $1, categoria = $2, unidad_medida = $3, proveedor_id = $4
-       WHERE id = $5`,
-      [nombreFinal, categoriaFinal, unidadFinal, proveedorFinal, req.params.id]
+       SET nombre = $1, categoria = $2, unidad_medida = $3
+       WHERE id = $4`,
+      [nombreFinal, categoriaFinal, unidadFinal, req.params.id]
     );
   }
 

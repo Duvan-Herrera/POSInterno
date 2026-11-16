@@ -1,14 +1,18 @@
-const RESTAURANTES = Object.freeze({
-  rancho: { nombre: 'Rancho del Marisco', tema: 'marino' },
-  aqui_es: { nombre: 'Bar y Restaurante Aquí Es', tema: 'naranja' },
-  // Alias para instalaciones que ya guardaron el identificador anterior.
-  quias: { nombre: 'Bar y Restaurante Aquí Es', tema: 'naranja' },
-  cancha: { nombre: 'SportBar La Cancha', tema: 'deportivo' },
-});
-const codigoIngresado = (process.env.DUVLY_RESTAURANTE || 'rancho').trim().toLowerCase();
-if (!RESTAURANTES[codigoIngresado]) {
-  throw new Error(`DUVLY_RESTAURANTE inválido: ${codigoIngresado}. Usa rancho, aqui_es o cancha.`);
+const locales = Object.freeze([
+  { id:'rancho', nombre:'Rancho del Marisco', tema:'marino', inventario:true, env:'DUVLY_URL_RANCHO', corto:'Duvly Rancho', icono:'🌊', color:'#1e4c61' },
+  { id:'aqui_es', nombre:'Bar y Restaurante Aquí Es', tema:'naranja', inventario:true, env:'DUVLY_URL_AQUI_ES', corto:'Duvly Aquí Es', icono:'🍽️', color:'#a64720' },
+  { id:'cancha', nombre:'SportBar La Cancha', tema:'deportivo', inventario:true, env:'DUVLY_URL_CANCHA', corto:'Duvly Cancha', icono:'⚽', color:'#204e36' },
+  { id:'soda_nunez', nombre:'Soda Núñez', tema:'marino', inventario:false, env:'DUVLY_URL_SODA_NUNEZ', corto:'Duvly Núñez', icono:'☕', color:'#1e4c61' },
+  { id:'soda_nunez_2', nombre:'Soda Núñez #2', tema:'marino', inventario:false, env:'DUVLY_URL_SODA_NUNEZ_2', corto:'Duvly Núñez #2', icono:'🍽️', color:'#1e4c61' },
+].map(Object.freeze));
+const ingresado = (process.env.DUVLY_RESTAURANTE || 'rancho').trim().toLowerCase();
+const codigoRestaurante = ingresado === 'quias' ? 'aqui_es' : ingresado;
+const restaurante = locales.find(l => l.id === codigoRestaurante);
+if (!restaurante) throw new Error('DUVLY_RESTAURANTE inválido');
+function sinInventario(path) {
+  let ruta;
+  try { ruta = decodeURIComponent(path).toLowerCase(); } catch { return true; }
+  return /^\/(?:inventario\.html|informe-inventario\.html|insumos|proveedores|rellenos|consumos-internos|reportes-inventario-enviados|configuracion-reportes)(?:\/|$)/.test(ruta)
+    || /^\/menu\/bebidas\/?$/.test(ruta);
 }
-const codigoRestaurante = codigoIngresado === 'quias' ? 'aqui_es' : codigoIngresado;
-const restaurante = RESTAURANTES[codigoRestaurante];
-module.exports = { restaurante, codigoRestaurante };
+module.exports = { restaurante, codigoRestaurante, locales, sinInventario };

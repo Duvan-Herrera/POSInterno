@@ -1,5 +1,6 @@
 (() => {
   const cfg = window.DUVLY_RESTAURANTE || { nombre: 'Rancho del Marisco', tema: 'marino' };
+  if (cfg.inventario === false) document.documentElement.dataset.inventario = 'no';
   const opciones = {
     real: cfg,
     rancho: { nombre: 'Rancho del Marisco', tema: 'marino' },

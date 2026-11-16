@@ -1,3 +1,4 @@
+const { restaurante } = require('../configRestaurante');
 const { devolverBar } = require('./stockBar');
 const { transaccion } = require('../db');
 const { devolverInsumosPorPlato } = require('./inventarioService');
@@ -42,7 +43,7 @@ async function anularFacturaCompleta(numeroFactura, datos) {
     ).lastInsertRowid;
 
     // 2) Manejo de inventario según si la cocina ya había preparado los platos
-    for (const item of items) {
+    for (const item of restaurante.inventario ? items : []) {
       if (item.insumo_bar_id) {
         if (yaSePreparo) {
           await tx.run('INSERT INTO mermas (insumo_id,cantidad,motivo,anulacion_id) VALUES ($1,$2,$3,$4)',

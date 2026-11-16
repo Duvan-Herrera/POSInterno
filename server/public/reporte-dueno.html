@@ -36,10 +36,10 @@
   </header>
   <main class="owner-container">
     <span class="owner-eyebrow">Panel general · Duvly</span>
-    <h1 class="owner-title">Ventas de tus restaurantes</h1>
+    <h1 class="owner-title">Ventas de tus locales</h1>
     <p class="owner-lead">Compará los locales o revisá uno en detalle, sin salir de este panel.</p>
     <section id="selector-locales" class="owner-cards selector-reportes" aria-label="Elegí un reporte"></section>
-    <h2 id="titulo-reporte" tabindex="-1">Reporte de todos los restaurantes</h2>
+    <h2 id="titulo-reporte" tabindex="-1">Reporte de todos los locales</h2>
     <div class="filtros-ventas-admin">
       <label class="filtro-periodo-admin" for="periodo-ventas-dueno">Período
         <select id="periodo-ventas-dueno" onchange="cambiarPeriodoVentas()">
@@ -138,7 +138,9 @@
       { id:'rancho', nombre:'Rancho del Marisco', tema:'marino', icono:'🌊' },
       { id:'cancha', nombre:'SportBar La Cancha', tema:'deportivo', icono:'⚽' },
       { id:'aqui_es', nombre:'Bar y Restaurante Aquí Es', tema:'naranja', icono:'🍽️' },
-      { id:'todos', nombre:'Todos los restaurantes', icono:'📊' },
+      { id:'soda_nunez', nombre:'Soda Núñez', tema:'marino', icono:'☕' },
+      { id:'soda_nunez_2', nombre:'Soda Núñez #2', tema:'marino', icono:'🍽️' },
+      { id:'todos', nombre:'Todos los locales', icono:'📊' },
     ];
     let filtroLocal = 'todos';
     const tarjetas = new Map();
@@ -172,7 +174,7 @@
         if(id!=='todos') nota.textContent='Ventas y detalle de este restaurante.';
       }
       const nombre=opcionesReporte.find(l=>l.id===filtroLocal).nombre;
-      document.getElementById('titulo-reporte').textContent=filtroLocal==='todos'?'Reporte de todos los restaurantes':'Reporte de '+nombre;
+      document.getElementById('titulo-reporte').textContent=filtroLocal==='todos'?'Reporte de todos los locales':'Reporte de '+nombre;
     }
     function mostrarResumenLocal(local) {
       const tarjeta=tarjetas.get(local.id);
@@ -211,7 +213,7 @@
         }
         document.getElementById('cobertura').textContent=disponibles.length===0 ? 'Sin reportes disponibles'
           : disponibles.length<locales.length ? `Total parcial · ${disponibles.length} de ${locales.length} locales`
-          : todos ? 'Total de los tres restaurantes' : disponibles[0].nombre;
+          : todos ? 'Total de todos los locales' : disponibles[0].nombre;
         if(todos) locales.forEach(mostrarResumenLocal);
         else if(!disponibles.length) {
           error.textContent=locales[0]?.estado==='sin_configurar'

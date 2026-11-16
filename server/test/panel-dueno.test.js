@@ -30,7 +30,7 @@ test('tarjetas seleccionan el reporte en la misma pantalla sin perder las fechas
   const esperar=()=>new Promise(resolve=>setImmediate(resolve));
   await esperar();
   const tarjetas=obtener('selector-locales').children;
-  assert.equal(tarjetas.length,4);
+  assert.equal(tarjetas.length,6);
   assert.equal(llamadas[0].get('restaurante'),'todos');
   assert.match(obtener('total').textContent,/7\D500/);
   tarjetas[1].children.at(-1).click();
@@ -39,7 +39,7 @@ test('tarjetas seleccionan el reporte en la misma pantalla sin perder las fechas
   assert.equal(llamadas.at(-1).get('inicio'),llamadas[0].get('inicio'));
   assert.equal(obtener('detalle-local').hidden,false);
   assert.equal(obtener('titulo-reporte').enfocado,true);
-  tarjetas[3].children.at(-1).click();
+  tarjetas[5].children.at(-1).click();
   await esperar();
   assert.equal(llamadas.at(-1).get('restaurante'),'todos');
   assert.equal(obtener('detalle-local').hidden,true);

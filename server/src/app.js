@@ -1,7 +1,7 @@
 const path = require('path');
 const express = require('express');
 const { autenticar, permitir, protegerPaginas, protegerOrigen } = require('./middleware/auth');
-const { restaurante, codigoRestaurante } = require('./configRestaurante');
+const { restaurante, codigoRestaurante, locales, sinInventario } = require('./configRestaurante');
 
 const { rangoValido, autorizarInterno, resumenVentas, consultarLocales } = require('./services/reportesLocales');
 const { reporteVentasRango } = require('./services/reporteVentasService');
@@ -25,13 +25,13 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/config-restaurante.js', (req, res) => {
-  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify(restaurante)};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
+  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
 });
 app.get('/app.webmanifest', (req, res) => {
-  const color = { rancho: '#1e4c61', aqui_es: '#a64720', cancha: '#204e36' }[codigoRestaurante];
+  const color = restaurante.color;
   res.type('application/manifest+json').send(JSON.stringify({
     id: '/', start_url: '/', scope: '/', name: 'Duvly POS · ' + restaurante.nombre,
-    short_name: { rancho: 'Duvly Rancho', aqui_es: 'Duvly Aquí Es', cancha: 'Duvly Cancha' }[codigoRestaurante],
+    short_name: restaurante.corto,
     display: 'standalone', lang: 'es-CR', background_color: '#faf7ef', theme_color: color,
     icons: [192, 512].map(size => ({
       src: '/icons/' + codigoRestaurante + '-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
@@ -74,17 +74,12 @@ app.get('/api/reportes-dueno/locales', permitir('dueno'), async (req,res) => {
 });
 app.get('/api/restaurantes-disponibles', (req, res) => {
   if (req.usuario.rol !== 'dueno') return res.status(403).json({ error: 'Solo el dueño puede consultar los restaurantes' });
-  const opciones = [
-    { id: 'rancho', nombre: 'Rancho del Marisco', tema: 'marino', env: 'DUVLY_URL_RANCHO' },
-    { id: 'aqui_es', nombre: 'Bar y Restaurante Aquí Es', tema: 'naranja', env: 'DUVLY_URL_AQUI_ES' },
-    { id: 'cancha', nombre: 'SportBar La Cancha', tema: 'deportivo', env: 'DUVLY_URL_CANCHA' },
-  ];
-  res.json(opciones.map((o) => {
+  res.json(locales.map((o) => {
     const value = process.env[o.env];
     let url = null;
     try { if (value && new URL(value).protocol === 'https:') url = new URL(value).origin; } catch {}
     return { id:o.id, nombre:o.nombre, tema:o.tema,
-      actual:o.nombre === restaurante.nombre, url };
+      actual:o.id === codigoRestaurante, url };
   }));
 });
 app.get('/api/cuentas-abiertas', permitir('administrador', 'mesero'), async (req, res, next) => {
@@ -121,17 +116,34 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+if (!restaurante.inventario) {
+  app.use('/api', (req, res, next) => {
+    if (sinInventario(req.path) || (req.method === 'POST' && /^\/puntos\/?$/i.test(req.path))) {
+      return res.status(404).json({error:'Función no disponible en este local'});
+    }
+    next();
+  });
+}
 app.use('/api', require('./routes/puntos'));
 app.use('/api', require('./routes/menu'));
 app.use('/api', require('./routes/cuentas'));
 app.use('/api', require('./routes/facturas'));
-app.use('/api', require('./routes/inventario'));
+if (restaurante.inventario) app.use('/api', require('./routes/inventario'));
 app.use('/api', require('./routes/reportes'));
 
 // Sirve el frontend estático (HTML/CSS/JS sin build)
 // Cascarón estático sin datos ni credenciales. Los datos de cuenta siempre pasan por la API.
 app.get('/cuenta-offline-shell', (req, res) => res.sendFile(path.join(__dirname, '../public/cuenta.html')));
 app.get('/contingencia.html', (req, res) => res.sendFile(path.join(__dirname, '../public/contingencia.html')));
+if (!restaurante.inventario) {
+  app.use((req,res,next) => {
+    let pagina;
+    try { pagina = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/')); }
+    catch { return res.sendStatus(400); }
+    if (sinInventario(pagina)) return res.sendStatus(404);
+    next();
+  });
+}
 app.use(protegerPaginas);
 app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..','public','reporte-dueno.html')));
 app.use(express.static(path.join(__dirname, '..', 'public')));

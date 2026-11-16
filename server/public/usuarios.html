@@ -16,10 +16,11 @@
     <div class="usuarios-columns">
       <section class="usuarios-panel"><h2>Nuevo colaborador</h2><p class="panel-ayuda">Completá los datos para crear una cuenta.</p>
         <form id="nuevo">
-          <label for="nombre">Nombre completo<input id="nombre" placeholder="Ej. María Rodríguez" required maxlength="120"></label>
-          <label for="email">Correo electrónico<input id="email" type="email" placeholder="nombre@restaurante.com" required maxlength="254"></label>
+          <label for="nombre">Nombre completo<input id="nombre" required maxlength="120"></label>
+          <label for="email">Correo electrónico<input id="email" type="email" required maxlength="254"></label>
           <label for="password">Contraseña inicial
-            <span class="campo-password"><input id="password" type="password" placeholder="Mínimo 10 caracteres" autocomplete="new-password" required minlength="10"><button type="button" onclick="verClave('password',this)">Ver</button></span>
+            <small id="requisito-clave">Mínimo 10 caracteres.</small>
+            <span class="campo-password"><input id="password" aria-describedby="requisito-clave" type="password" autocomplete="new-password" required minlength="10"><button type="button" onclick="verClave('password',this)">Ver</button></span>
           </label>
           <label for="rol">Rol de acceso<select id="rol"><option value="mesero">Mesero</option><option value="administrador">Administrador</option></select></label>
           <button class="boton" type="submit">+ Crear colaborador</button>

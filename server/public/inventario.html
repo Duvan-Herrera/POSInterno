@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Inventario · Rancho del Marisco</title>
 <link rel="stylesheet" href="/css/estilo.css">
+<style>
+  .alta-producto{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+  .alta-producto label{flex:1 1 145px;min-width:0}
+  .alta-producto label[hidden]{display:none}
+  .alta-producto label:first-child{flex-basis:200px}
+  .alta-producto input,.alta-producto select{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:42px}
+  .alta-producto button{min-height:42px}
+</style>
 </head>
 <body>
   <div class="barra-superior">
@@ -20,77 +28,47 @@
   </div>
 
   <div class="contenido">
-    <div class="seccion-titulo">Proveedores</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; align-items:flex-end;">
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Nombre</label>
-        <input type="text" id="nuevo-prov-nombre" placeholder="ej. Distribuidora La Central" style="width:200px;">
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Contacto</label>
-        <input type="text" id="nuevo-prov-contacto" placeholder="ej. Marco Ureña" style="width:160px;">
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Teléfono</label>
-        <input type="text" id="nuevo-prov-telefono" placeholder="ej. 8888-1234" style="width:140px;">
-      </div>
-      <button class="boton secundario" onclick="agregarProveedor()">Agregar proveedor</button>
-    </div>
-
-    <div class="seccion-titulo">Agregar bebida al menú</div>
-    <p>Agregá el precio de venta. Las bebidas por unidad quedan vinculadas al inventario de este local.</p>
-    <form id="form-bebida" onsubmit="guardarBebida(event)" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
-      <label>Sección<br><select id="bebida-seccion" onchange="ajustarFormularioBebida()">
-        <option>Refrescos</option><option>Cervezas</option><option>Tragos</option>
-      </select></label>
-      <label>Nombre y presentación<br><input id="bebida-nombre" maxlength="100" list="sugerencias-bebida" placeholder="Ej. Coca-Cola vidrio" required></label>
-      <datalist id="sugerencias-bebida"></datalist>
-      <label>Precio en colones<br><input id="bebida-precio" type="number" min="1" max="10000000" step="1" required></label>
-      <label id="bebida-stock-etiqueta">Stock inicial<br><input id="bebida-stock" type="number" min="0" max="1000000" step="1" value="0"></label>
-      <button id="bebida-guardar" class="boton" type="submit">Agregar al menú</button>
-    </form>
-    <p id="bebida-aviso" role="status" style="margin-bottom:20px;"></p>
-
-    <div class="seccion-titulo">Agregar producto al inventario</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; align-items:flex-end;">
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Nombre</label>
-        <input type="text" id="nuevo-nombre" placeholder="ej. Cerveza Imperial" style="width:200px;">
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Categoría</label>
-        <select id="nuevo-categoria">
-          <option value="cervezas">Cervezas</option>
-          <option value="licores">Licores</option>
-          <option value="gaseosas">Gaseosas</option>
-          <option value="otros">Otros</option>
+    <div class="seccion-titulo">Agregar producto</div>
+    <form id="form-producto" onsubmit="guardarProducto(event)" class="alta-producto">
+      <label for="producto-nombre">Producto
+        <input id="producto-nombre" maxlength="100" required>
+      </label>
+      <label for="producto-categoria">Categoría
+        <select id="producto-categoria" onchange="ajustarAltaProducto()">
+          <optgroup label="Venta e inventario">
+            <option value="Refrescos">Refrescos</option>
+            <option value="Cervezas">Cervezas</option>
+            <option value="Tragos">Tragos</option>
+          </optgroup>
+          <optgroup label="Solo inventario">
+            <option value="otros">Otros insumos</option>
+            <option value="cervezas">Cervezas</option>
+            <option value="gaseosas">Refrescos</option>
+            <option value="licores">Licores</option>
+          </optgroup>
         </select>
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Unidad</label>
-        <select id="nuevo-unidad">
-          <option value="unidad">Unidad</option>
-          <option value="botella">Botella</option>
-          <option value="six-pack">Six-pack</option>
-          <option value="caja">Caja</option>
+      </label>
+      <label for="producto-precio" id="campo-precio">Precio de venta (₡)
+        <input id="producto-precio" type="number" min="1" max="10000000" step="1" required>
+      </label>
+      <label for="producto-unidad" id="campo-unidad" hidden>Unidad de medida
+        <select id="producto-unidad">
+          <option value="unidad">Unidad</option><option value="botella">Botella</option>
+          <option value="six-pack">Six-pack</option><option value="caja">Caja</option>
           <option value="litro">Litro</option>
         </select>
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Proveedor</label>
-        <select id="nuevo-proveedor"><option value="">Sin proveedor</option></select>
-      </div>
-      <div>
-        <label style="font-size:13px; color:#7a6650; display:block;">Stock inicial</label>
-        <input type="number" id="nuevo-stock" value="0" style="width:100px;">
-      </div>
-      <button class="boton" onclick="agregarProducto()">Agregar</button>
-    </div>
+      </label>
+      <label for="producto-stock" id="campo-stock"><span id="etiqueta-cantidad">Unidades iniciales</span>
+        <input id="producto-stock" type="number" min="0" max="1000000" step="1" value="0" required>
+      </label>
+      <button id="producto-guardar" class="boton" type="submit">Guardar producto</button>
+    </form>
+    <p id="producto-aviso" role="status"></p>
 
     <div style="margin-top:30px; margin-bottom:8px;">
       <div class="seccion-titulo" style="margin:0 0 12px;">Existencias</div>
       <label for="correo-inventario" style="display:block;margin-bottom:7px;font-size:14px">Correo para enviar informes</label>
-      <input id="correo-inventario" type="email" autocomplete="email" placeholder="gerencia@gmail.com" style="width:min(100%,420px);margin-bottom:12px" />
+      <input id="correo-inventario" type="email" autocomplete="email" style="width:min(100%,420px);margin-bottom:12px" />
       <div class="grid-botones-existencias">
         <button class="boton info" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
         <button class="boton info" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
@@ -98,7 +76,7 @@
         <button class="boton" onclick="confirmarRellenarTodos()">Rellenar Stock</button>
       </div>
     </div>
-    <p style="font-size:13px; color:#7a6650; margin-top:8px;">Pon la cantidad que llegó junto a cada producto y dale "Rellenar Stock" arriba — se actualizan todos de una vez.</p>
+    <p style="font-size:13px; color:#7a6650; margin-top:8px;">Ingresá las cantidades recibidas y seleccioná «Rellenar Stock».</p>
     <div id="categorias"></div>
   </div>
 
@@ -123,8 +101,6 @@
         <option value="caja">Caja</option>
         <option value="litro">Litro</option>
       </select>
-      <label style="font-size:13px;">Proveedor</label>
-      <select id="editar-proveedor" style="width:100%; margin-bottom:14px;"><option value="">Sin proveedor</option></select>
       <div style="display:flex; gap:8px;">
         <button class="boton" onclick="guardarEdicion()">Guardar</button>
         <button class="boton secundario" onclick="document.getElementById('modal-editar').style.display='none'">Cancelar</button>
@@ -156,7 +132,7 @@
       <label style="font-size:13px;">Cantidad</label>
       <input type="number" id="consumo-cantidad" min="1" style="width:100%; margin-bottom:10px;">
       <label style="font-size:13px;">Motivo</label>
-      <input type="text" id="consumo-motivo" placeholder="ej. Consumo del dueño" style="width:100%; margin-bottom:14px;">
+      <input type="text" id="consumo-motivo" style="width:100%; margin-bottom:14px;">
       <div style="display:flex; gap:8px;">
         <button class="boton" onclick="confirmarConsumoInterno()">Registrar</button>
         <button class="boton secundario" onclick="document.getElementById('modal-consumo').style.display='none'">Cancelar</button>
@@ -171,61 +147,56 @@
   <script src="/js/dialogos.js"></script>
   <script>
     let insumos = [];
-    let proveedores = [];
     let editandoId = null;
 
-    const sugerenciasBebida={
-      Refrescos:['Coca-Cola vidrio','Coca-Cola desechable','H2O'],
-      Cervezas:['Bavaria Gold','Bavaria Light','Bavaria Dark','Smirnoff Guaraná','Smirnoff verde','Smirnoff negra','Smirnoff roja'],
-      Tragos:[],
-    };
-    function ajustarFormularioBebida() {
-      const categoria=document.getElementById('bebida-seccion').value;
-      const opciones=sugerenciasBebida[categoria].map(nombre=>{
-        const opcion=document.createElement('option');
-        opcion.value=nombre;
-        return opcion;
-      });
-      document.getElementById('sugerencias-bebida').replaceChildren(...opciones);
-      const stock=document.getElementById('bebida-stock');
-      stock.disabled=categoria==='Tragos';
-      document.getElementById('bebida-stock-etiqueta').hidden=stock.disabled;
-      if(stock.disabled) stock.value='0';
+    function ajustarAltaProducto() {
+      const categoria = document.getElementById('producto-categoria').value;
+      const venta = ['Refrescos', 'Cervezas', 'Tragos'].includes(categoria);
+      const precio = document.getElementById('producto-precio');
+      const unidades = document.getElementById('producto-stock');
+      document.getElementById('campo-precio').hidden = precio.disabled = !venta;
+      precio.required = venta;
+      document.getElementById('campo-unidad').hidden =
+        document.getElementById('producto-unidad').disabled = venta;
+      document.getElementById('campo-stock').hidden = unidades.disabled = categoria === 'Tragos';
+      unidades.required = !unidades.disabled;
+      unidades.step = venta ? '1' : 'any';
+      document.getElementById('etiqueta-cantidad').textContent = venta ? 'Unidades iniciales' : 'Cantidad inicial';
     }
-    async function guardarBebida(event) {
+
+    async function guardarProducto(event) {
       event.preventDefault();
-      const boton=document.getElementById('bebida-guardar');
-      if(boton.disabled) return;
-      boton.disabled=true;
-      const aviso=document.getElementById('bebida-aviso');
-      const categoria=document.getElementById('bebida-seccion').value;
-      aviso.textContent='Guardando…';
+      const boton = document.getElementById('producto-guardar');
+      const aviso = document.getElementById('producto-aviso');
+      if (boton.disabled) return;
+      const categoria = document.getElementById('producto-categoria').value;
+      const nombre = document.getElementById('producto-nombre').value.trim();
+      const venta = ['Refrescos', 'Cervezas', 'Tragos'].includes(categoria);
+      const stock = categoria === 'Tragos' ? 0 : Number(document.getElementById('producto-stock').value);
+      if (!nombre) { aviso.textContent = 'El nombre del producto es obligatorio.'; return; }
+      boton.disabled = true;
+      aviso.textContent = 'Guardando…';
       try {
-        await apiPost('/menu/bebidas',{
-          categoria,
-          nombre:document.getElementById('bebida-nombre').value,
-          precio:Number(document.getElementById('bebida-precio').value),
-          stock:Number(document.getElementById('bebida-stock').value),
-        });
+        if (venta) {
+          await apiPost('/menu/bebidas', { categoria, nombre, stock,
+            precio: Number(document.getElementById('producto-precio').value) });
+        } else {
+          await apiPost('/insumos', { categoria, nombre, stock_actual: stock,
+            unidad_medida: document.getElementById('producto-unidad').value });
+        }
         event.target.reset();
-        ajustarFormularioBebida();
-        aviso.textContent=categoria==='Tragos'
-          ? 'Trago agregado. Configurá su botella y cargá stock antes de venderlo.'
-          : 'Bebida agregada al menú.';
-        await cargar();
-      } catch(err) { aviso.textContent=err.message; }
-      finally { boton.disabled=false; }
+        ajustarAltaProducto();
+        aviso.textContent = categoria === 'Tragos'
+          ? 'Producto guardado. Configurá la botella en Existencias antes de registrar stock.'
+          : 'Producto guardado.';
+        await cargar().catch(() => { aviso.textContent += ' No se pudo actualizar la lista.'; });
+      } catch (err) { aviso.textContent = err.message; }
+      finally { boton.disabled = false; }
     }
-    ajustarFormularioBebida();
+    ajustarAltaProducto();
 
     async function cargar() {
-      [insumos, proveedores] = await Promise.all([apiGet('/insumos'), apiGet('/proveedores')]);
-
-      const opcionesProveedor =
-        '<option value="">Sin proveedor</option>' +
-        proveedores.map((p) => `<option value="${p.id}">${escaparInventario(p.nombre)}</option>`).join('');
-      document.getElementById('nuevo-proveedor').innerHTML = opcionesProveedor;
-      document.getElementById('editar-proveedor').innerHTML = opcionesProveedor;
+      insumos = await apiGet('/insumos');
 
       const categorias = [...new Set(insumos.map((i) => i.categoria))];
       const contenedor = document.getElementById('categorias');
@@ -257,14 +228,11 @@
                 &nbsp;·&nbsp; <strong style="color:#4a3324;">Queda: ${formatoNumero(insumo.stock_actual)}</strong>
                 ${insumo.bar_por_trago ? (insumo.bar_rendimiento ? ` · ${insumo.bar_ml} ml · Equivale a ${Math.max(0,Math.floor(insumo.stock_actual*insumo.bar_rendimiento+0.00001))} tragos` : ' · Falta configurar botella') : ''}
               </div>
-              <div style="font-size:13px; color:#a5947a; margin-top:2px;">
-                Proveedor: ${escaparInventario(insumo.proveedor_nombre || 'sin asignar')}
-              </div>
             </div>
             <div class="inventario-producto-controles" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
               <div style="display:flex; align-items:center; gap:6px;">
                 <label style="font-size:11px; color:#7a6650;">Llegó:</label>
-                <input type="number" min="0" placeholder="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">
+                <input type="number" min="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">
               </div>
               <div class="acciones-inventario">
                 ${insumo.bar_por_trago ? `<button class="boton secundario pequeno" onclick="configurarBar(${insumo.id})">Configurar botella</button>` : ''}
@@ -285,7 +253,7 @@
 
     async function configurarBar(id) {
       const i=insumos.find(x=>x.id===id);
-      const ml=await pedirTexto(`Tamaño real de ${i.nombre} en mililitros (700, 750 o 1000, por ejemplo)`, i.bar_ml ? String(i.bar_ml) : '');
+      const ml=await pedirTexto(`Tamaño real de ${i.nombre} en mililitros`, i.bar_ml ? String(i.bar_ml) : '');
       if (ml === null) return;
       const sugerido=i.bar_ml===Number(ml) ? i.bar_rendimiento : ({700:15,750:15,1000:20})[Number(ml)];
       const tragos=await pedirTexto('¿Cuántos tragos rinde esta botella?', sugerido ? String(sugerido) : '');
@@ -334,41 +302,6 @@
       await avisar(
         `${resultado.nombre}\n\nAntes: ${formatoNumero(resultado.stockAnterior)}\nSe consumió: ${formatoNumero(resultado.cantidad)}\nQueda: ${formatoNumero(resultado.stockNuevo)}\n\nEsto no se contó como venta.`
       );
-      cargar();
-    }
-
-    async function agregarProveedor() {
-      const nombre = document.getElementById('nuevo-prov-nombre').value.trim();
-      const contacto = document.getElementById('nuevo-prov-contacto').value.trim();
-      const telefono = document.getElementById('nuevo-prov-telefono').value.trim();
-
-      if (!nombre) {
-        avisar('Ponle un nombre al proveedor.');
-        return;
-      }
-
-      await apiPost('/proveedores', { nombre, contacto, telefono });
-      document.getElementById('nuevo-prov-nombre').value = '';
-      document.getElementById('nuevo-prov-contacto').value = '';
-      document.getElementById('nuevo-prov-telefono').value = '';
-      cargar();
-    }
-
-    async function agregarProducto() {
-      const nombre = document.getElementById('nuevo-nombre').value.trim();
-      const categoria = document.getElementById('nuevo-categoria').value;
-      const unidad_medida = document.getElementById('nuevo-unidad').value;
-      const proveedor_id = document.getElementById('nuevo-proveedor').value || null;
-      const stock_actual = Number(document.getElementById('nuevo-stock').value) || 0;
-
-      if (!nombre) {
-        avisar('Ponle un nombre al producto.');
-        return;
-      }
-
-      await apiPost('/insumos', { nombre, categoria, unidad_medida, proveedor_id, stock_actual });
-      document.getElementById('nuevo-nombre').value = '';
-      document.getElementById('nuevo-stock').value = 0;
       cargar();
     }
 
@@ -442,7 +375,7 @@
       cargar();
     }
 
-    // --- Editar: solo nombre, categoría, unidad, proveedor — nunca toca números ---
+    // --- Editar: solo nombre, categoría, unidad — nunca toca números ---
     function abrirEditar(insumoId) {
       const insumo = insumos.find((i) => i.id === insumoId);
       if (!insumo) return;
@@ -450,7 +383,6 @@
       document.getElementById('editar-nombre').value = insumo.nombre;
       document.getElementById('editar-categoria').value = insumo.categoria;
       document.getElementById('editar-unidad').value = insumo.unidad_medida;
-      document.getElementById('editar-proveedor').value = insumo.proveedor_id || '';
       document.getElementById('modal-editar').style.display = 'flex';
     }
 
@@ -462,10 +394,9 @@
       }
       const categoria = document.getElementById('editar-categoria').value;
       const unidad_medida = document.getElementById('editar-unidad').value;
-      const proveedor_id = document.getElementById('editar-proveedor').value || null;
 
       try {
-        await apiPut(`/insumos/${editandoId}`, { nombre, categoria, unidad_medida, proveedor_id });
+        await apiPut(`/insumos/${editandoId}`, { nombre, categoria, unidad_medida });
         document.getElementById('modal-editar').style.display = 'none';
         cargar();
       } catch (err) {

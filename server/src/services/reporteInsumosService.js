@@ -16,8 +16,8 @@ const PALETAS_CORREO = {
 
 async function obtenerInventarioCompleto() {
   return db.all(
-    `SELECT i.*, p.nombre AS proveedor_nombre
-     FROM insumos i LEFT JOIN proveedores p ON p.id = i.proveedor_id
+    `SELECT i.*
+     FROM insumos i
      ORDER BY i.categoria, i.nombre`
   );
 }
@@ -74,7 +74,6 @@ function construirHtmlReporte(insumos) {
           <td style="padding:8px;border-bottom:1px solid #eee;">${i.unidades_vendidas}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;">${i.consumo_interno}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;"><strong>${i.stock_actual}</strong></td>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${textoRecibo(i.proveedor_nombre || '-')}</td>
         </tr>`
         )
         .join('');
@@ -89,7 +88,6 @@ function construirHtmlReporte(insumos) {
               <th style="padding:8px;">Vendidas</th>
               <th style="padding:8px;">Consumo interno</th>
               <th style="padding:8px;">Queda</th>
-              <th style="padding:8px;">Proveedor</th>
             </tr>
           </thead>
           <tbody>${filas}</tbody>
@@ -112,16 +110,15 @@ async function construirExcelReporte(insumos) {
     { header: '', key: 'c', width: 12 },
     { header: '', key: 'd', width: 16 },
     { header: '', key: 'e', width: 12 },
-    { header: '', key: 'f', width: 22 },
   ];
 
   const filaTitulo = hoja.addRow([restaurante.nombre]);
-  hoja.mergeCells(`A${filaTitulo.number}:F${filaTitulo.number}`);
+  hoja.mergeCells(`A${filaTitulo.number}:E${filaTitulo.number}`);
   filaTitulo.font = { bold: true, size: 16, color: { argb: 'FF4A3324' } };
   filaTitulo.height = 24;
 
   const filaFecha = hoja.addRow([`Reporte de inventario · ${new Date().toLocaleDateString('es-CR')}`]);
-  hoja.mergeCells(`A${filaFecha.number}:F${filaFecha.number}`);
+  hoja.mergeCells(`A${filaFecha.number}:E${filaFecha.number}`);
   filaFecha.font = { italic: true, color: { argb: 'FF7A6650' } };
   hoja.addRow([]);
 
@@ -129,7 +126,7 @@ async function construirExcelReporte(insumos) {
 
   for (const categoria of categorias) {
     const filaCategoria = hoja.addRow([categoria.replace('_', ' ').toUpperCase()]);
-    hoja.mergeCells(`A${filaCategoria.number}:F${filaCategoria.number}`);
+    hoja.mergeCells(`A${filaCategoria.number}:E${filaCategoria.number}`);
     filaCategoria.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };
     filaCategoria.fill = {
       type: 'pattern',
@@ -139,7 +136,7 @@ async function construirExcelReporte(insumos) {
     filaCategoria.alignment = { vertical: 'middle' };
     filaCategoria.height = 22;
 
-    const filaEncabezado = hoja.addRow(['Producto', 'Inicial', 'Vendidas', 'Consumo interno', 'Queda', 'Proveedor']);
+    const filaEncabezado = hoja.addRow(['Producto', 'Inicial', 'Vendidas', 'Consumo interno', 'Queda']);
     filaEncabezado.font = { bold: true };
     filaEncabezado.eachCell((celda) => {
       celda.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1E8D4' } };
@@ -153,7 +150,6 @@ async function construirExcelReporte(insumos) {
         insumo.unidades_vendidas,
         insumo.consumo_interno,
         insumo.stock_actual,
-        insumo.proveedor_nombre || '-',
       ]);
       fila.getCell(5).font = { bold: true };
       fila.eachCell((celda) => {

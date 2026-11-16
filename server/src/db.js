@@ -339,19 +339,24 @@ async function iniciar() {
   }
   await verificarIdentidadRestaurante();
   await ejecutarMigraciones();
+  const { restaurante, codigoRestaurante } = require('./configRestaurante');
+  if (!restaurante.inventario) {
+    const { sembrarSoda } = require('./catalogos/sodaNunez');
+    await sembrarSoda(transaccion);
+  } else {
+    await sembrarDatosDemo();
+    const { aplicarCatalogoCancha } = require('./catalogos/aplicarCancha');
+    if (await aplicarCatalogoCancha(codigoRestaurante, transaccion)) console.log('Catálogo de La Cancha aplicado');
+    const { aplicarCatalogoAquiEs } = require('./catalogos/aplicarAquiEs');
+    if (await aplicarCatalogoAquiEs(codigoRestaurante, transaccion)) console.log('Catálogo de Aquí Es aplicado');
+    const { aplicarCatalogoBar } = require('./catalogos/aplicarBar');
+    if (await aplicarCatalogoBar(codigoRestaurante, transaccion)) console.log('Catálogo de bar aplicado');
+    const { organizarBar } = require('./catalogos/organizarBar');
+    if (await organizarBar(codigoRestaurante, transaccion)) console.log('Secciones de bebidas actualizadas');
+    const { completarBebidas } = require('./catalogos/completarBebidas');
+    if (await completarBebidas(codigoRestaurante, transaccion)) console.log('Bebidas adicionales cargadas');
+  }
   await bootstrapDueno();
-  await sembrarDatosDemo();
-  const { codigoRestaurante } = require('./configRestaurante');
-  const { aplicarCatalogoCancha } = require('./catalogos/aplicarCancha');
-  if (await aplicarCatalogoCancha(codigoRestaurante, transaccion)) console.log('Catálogo de La Cancha aplicado');
-  const { aplicarCatalogoAquiEs } = require('./catalogos/aplicarAquiEs');
-  if (await aplicarCatalogoAquiEs(codigoRestaurante, transaccion)) console.log('Catálogo de Aquí Es aplicado');
-  const { aplicarCatalogoBar } = require('./catalogos/aplicarBar');
-  if (await aplicarCatalogoBar(codigoRestaurante, transaccion)) console.log('Catálogo de bar aplicado');
-  const { organizarBar } = require('./catalogos/organizarBar');
-  if (await organizarBar(codigoRestaurante, transaccion)) console.log('Secciones de bebidas actualizadas');
-  const { completarBebidas } = require('./catalogos/completarBebidas');
-  if (await completarBebidas(codigoRestaurante, transaccion)) console.log('Bebidas adicionales cargadas');
   await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '002_privacidad.sql'), 'utf8'));
   await pool.query('DELETE FROM limite_acceso WHERE vence_en < NOW()');
   const limpiar = setInterval(() => {

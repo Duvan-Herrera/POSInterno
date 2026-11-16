@@ -24,7 +24,7 @@ test('consulta local y remotas con el mismo período y sin redirecciones',async(
     return {ok:true,json:async()=>({restaurante:url.hostname==='rancho.example'?'rancho':'aqui_es',inicio,fin,reporte})};
   };
   const locales=await consultarLocales({inicio,fin,filtro:'todos',actual:'cancha',leerLocal,env,solicitar});
-  assert.deepEqual(locales.map(l=>[l.id,l.estado,l.reporte.numero_facturas]),[['rancho','ok',2],['aqui_es','ok',2],['cancha','ok',2]]);
+  assert.deepEqual(locales.map(l=>[l.id,l.estado,l.reporte?.numero_facturas]),[['rancho','ok',2],['aqui_es','ok',2],['cancha','ok',2],['soda_nunez','sin_configurar',undefined],['soda_nunez_2','sin_configurar',undefined]]);
   assert.ok(!JSON.stringify(locales).includes(token));
 });
 test('un filtro no consulta los otros locales y los errores no se convierten en ventas cero',async()=>{
