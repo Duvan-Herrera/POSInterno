@@ -107,20 +107,44 @@
           (r, i) => `
         <div class="fila" style="cursor:pointer;" onclick="verInforme(${i})">
           <div>
-            <div><strong>${r.asunto}</strong></div>
-            <div style="font-size:12px; color:#7a6650;">${fechaALegible(r.fecha)} · ${r.destinatarios}</div>
+            <div><strong>${textoRecibo(r.asunto)}</strong></div>
+            <div style="font-size:12px; color:#7a6650;">${fechaALegible(r.fecha)} · ${textoRecibo(r.destinatarios)}</div>
           </div>
           <div style="font-size:12px; color:${r.exito ? '#3b6d11' : '#a3391d'};">
-            ${r.exito ? 'Enviado' : 'Falló: ' + (r.error || '')}
+            ${textoRecibo(r.exito ? 'Enviado' : 'Falló: ' + (r.error || ''))}
           </div>
         </div>`
         )
         .join('') || '<p style="color:#a5947a;">No se encontraron informes para esta búsqueda.</p>';
     }
 
+    function textoRecibo(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[c]);
+    }
+
     function verInforme(indice) {
       const informe = informes[indice];
-      document.getElementById('contenido-informe').innerHTML = informe.contenido_html;
+      if (!informe) return;
+      const marco = document.createElement('iframe');
+      marco.setAttribute('sandbox', '');
+      marco.title = 'Vista del informe';
+      marco.style.cssText = 'width:100%;min-height:460px;border:0';
+      const plantilla = document.createElement('template');
+      plantilla.innerHTML = informe.contenido_html || '';
+      const tags = new Set(['DIV','P','SPAN','H1','H2','H3','H4','TABLE','THEAD','TBODY','TR','TD','TH','STRONG','B','EM','BR','HR','UL','LI']);
+      function limpiar(nodo) {
+        if (nodo.nodeType === 3) return document.createTextNode(nodo.textContent);
+        if (!tags.has(nodo.tagName)) return document.createDocumentFragment();
+        const seguro = document.createElement(nodo.tagName);
+        for (const hijo of nodo.childNodes) seguro.append(limpiar(hijo));
+        return seguro;
+      }
+      const seguro = document.createElement('div');
+      for (const hijo of plantilla.content.childNodes) seguro.append(limpiar(hijo));
+      marco.srcdoc = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'"><body>${seguro.innerHTML}</body>`;
+      document.getElementById('contenido-informe').replaceChildren(marco);
       document.getElementById('modal-ver-informe').style.display = 'flex';
     }
 

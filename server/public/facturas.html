@@ -199,19 +199,28 @@
 
       lista.innerHTML = facturas
         .map(
-          (f) => `
-        <div class="fila fila-factura" onclick="verRecibo('${f.numero_factura}')" style="${f.estado === 'anulada' ? 'opacity:0.6;' : ''}">
+          (f, i) => `
+        <div class="fila fila-factura" data-recibo="${i}" style="${f.estado === 'anulada' ? 'opacity:0.6;' : ''}">
           <div>
-            <div><strong>${f.numero_factura}</strong> ${f.estado === 'anulada' ? '<span class="pill bajo">ANULADA</span>' : ''}</div>
-            <div style="font-size:12px; color:#7a6650;">${f.mesas || 'sin mesa'} · ${fechaALegible(f.fecha)}</div>
+            <div><strong>${textoRecibo(f.numero_factura)}</strong> ${f.estado === 'anulada' ? '<span class="pill bajo">ANULADA</span>' : ''}</div>
+            <div style="font-size:12px; color:#7a6650;">${textoRecibo(f.mesas || 'sin mesa')} · ${textoRecibo(fechaALegible(f.fecha))}</div>
           </div>
           <div style="text-align:right;">
             <div>₡${formatoMoneda(f.monto_total)}</div>
-            <div style="font-size:12px; color:#7a6650;">${rotulo(f.metodo_pago)}</div>
+            <div style="font-size:12px; color:#7a6650;">${textoRecibo(rotulo(f.metodo_pago))}</div>
           </div>
         </div>`
         )
         .join('') || '<p style="color:#a5947a;">No se encontraron facturas.</p>';
+      lista.querySelectorAll('[data-recibo]').forEach(fila => {
+        fila.onclick = () => verRecibo(facturas[Number(fila.dataset.recibo)].numero_factura);
+      });
+    }
+
+    function textoRecibo(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[c]);
     }
 
     async function verRecibo(numero) {
@@ -242,19 +251,19 @@
           const nombre = item.tamano ? `${item.plato_nombre} (${item.tamano})` : item.plato_nombre;
           const persona =
             nombresClientes.length > 1 && item.subcuenta_nombre ? ` · ${item.subcuenta_nombre}` : '';
-          return `<div class="linea-item"><span>${item.cantidad} × ${nombre}${persona}</span><span>₡${formatoMoneda(item.precio_unitario * item.cantidad)}</span></div>`;
+          return `<div class="linea-item"><span>${item.cantidad} × ${textoRecibo(nombre + persona)}</span><span>₡${formatoMoneda(item.precio_unitario * item.cantidad)}</span></div>`;
         })
         .join('');
 
       const filasMetodos = f.metodos
-        .map((m) => `<div class="linea-item"><span>${rotulo(m.metodo_pago)}</span><span>₡${formatoMoneda(m.monto)}</span></div>`)
+        .map((m) => `<div class="linea-item"><span>${textoRecibo(rotulo(m.metodo_pago))}</span><span>₡${formatoMoneda(m.monto)}</span></div>`)
         .join('');
 
       const lineaCliente =
         nombresClientes.length === 1
-          ? `Cliente: ${nombresClientes[0]}<br>`
+          ? `Cliente: ${textoRecibo(nombresClientes[0])}<br>`
           : nombresClientes.length > 1
-          ? `Clientes: ${nombresClientes.join(', ')}<br>`
+          ? `Clientes: ${textoRecibo(nombresClientes.join(', '))}<br>`
           : '';
 
       document.getElementById('contenido-recibo').innerHTML = `
@@ -265,9 +274,9 @@
           <p class="centrado">Bar y restaurante</p>
           ${f.estado === 'anulada' ? '<p class="centrado" style="color:#a32d2d; font-weight:700;">*** ORDEN ANULADA ***</p>' : ''}
           <hr>
-          <p>Orden de Consumo #${f.numero_factura}<br>
-          Fecha: ${fechaALegible(f.fecha)}<br>
-          ${f.mesas || 'Sin mesa'}<br>
+          <p>Orden de Consumo #${textoRecibo(f.numero_factura)}<br>
+          Fecha: ${textoRecibo(fechaALegible(f.fecha))}<br>
+          ${textoRecibo(f.mesas || 'Sin mesa')}<br>
           ${lineaCliente}</p>
           <hr>
           ${filasItems}

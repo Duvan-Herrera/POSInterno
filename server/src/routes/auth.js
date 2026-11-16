@@ -6,7 +6,8 @@ const { ROLES, REMEMBER_SESSION_MS, emailNormalizado, hashPassword, verificarPas
   crearSesion, revocarSesion } = require('../services/authService');
 
 const router = express.Router();
-const attempts = new Map();
+const { reservarIntento } = require('../services/limiteAcceso');
+const { exigirCambioReal } = require('../middleware/auth');
 
 function cookie(res, token, maxAge) {
   const opts = {
@@ -19,26 +20,23 @@ function cookie(res, token, maxAge) {
 
 router.post('/auth/login', async (req, res, next) => {
   try {
-    const email = emailNormalizado(req.body.email);
-    const password = req.body.password;
-    if (email.length > 254 || typeof password !== 'string' || password.length > 1024) {
+    const email = emailNormalizado(req.body?.email);
+    const password = req.body?.password;
+    if (email.length > 254 || typeof password !== 'string' || Buffer.byteLength(password) > 1024) {
       return res.status(400).json({ error: 'Credenciales inválidas' });
     }
-    const ip = req.ip;
-    const key = `${ip}:${email}`;
-    const current = attempts.get(key);
-    if (current && current.until > Date.now() && current.count >= 5) {
-      return res.status(429).json({ error: 'Demasiados intentos. Inténtalo en 15 minutos' });
+    if (!await reservarIntento(db, 'login-ip', req.ip, 240) ||
+        !await reservarIntento(db, 'login-cuenta', email, 12)) {
+      res.set('Retry-After', '900');
+      return res.status(429).json({ error: 'Demasiados intentos. Reintentá en unos minutos.' });
     }
     const user = await db.get('SELECT * FROM usuarios WHERE email = $1 AND activo = TRUE AND eliminado = FALSE', [email]);
-    const good = user && await verificarPassword(password, user.password_hash);
-    if (!good) {
-      const count = current && current.until > Date.now() ? current.count + 1 : 1;
-      attempts.set(key, { count, until: Date.now() + 15 * 60 * 1000 });
-      return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
-    }
-    attempts.delete(key);
-    const recordar = req.body.recordar === true;
+    // Ejecuta la misma verificación para cuentas que no existen.
+    const hashDeRelleno = 'scrypt-v2:' + '0'.repeat(32) + ':' + '0'.repeat(128);
+    const coincide = await verificarPassword(password, user?.password_hash || hashDeRelleno);
+    const good = user && coincide;
+    if (!good) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
+    const recordar = user.rol === 'mesero' && !user.password_temporal && req.body.recordar === true;
     const token = await crearSesion(user.id, recordar);
     cookie(res, token, recordar ? REMEMBER_SESSION_MS : undefined);
     res.json({ id: user.id, nombre: user.nombre, rol: user.rol, password_temporal: user.password_temporal });
@@ -58,22 +56,31 @@ router.get('/auth/me', autenticar, (req, res) => res.json(req.usuario));
 router.post('/auth/cambiar-password', autenticar, async (req, res, next) => {
   try {
     const { actual, nueva } = req.body || {};
+    if (!await reservarIntento(db, 'cambiar-clave', req.usuario.id, 10)) {
+      return res.status(429).json({ error: 'Demasiados intentos. Reintentá en unos minutos.' });
+    }
     const usuario = await db.get('SELECT password_hash FROM usuarios WHERE id = $1', [req.usuario.id]);
     if (!usuario || !await verificarPassword(actual, usuario.password_hash)) {
       return res.status(400).json({ error: 'La contraseña actual es incorrecta' });
     }
     const hash = await hashPassword(nueva);
-    await db.run('UPDATE usuarios SET password_hash = $1, password_temporal = FALSE WHERE id = $2', [hash, req.usuario.id]);
-    await db.run('DELETE FROM sesiones WHERE usuario_id = $1', [req.usuario.id]);
+    const aplicada = await transaccion(async tx => {
+      const fila = await tx.get('UPDATE usuarios SET password_hash=$1, password_temporal=FALSE WHERE id=$2 AND password_hash=$3 RETURNING id',
+        [hash, req.usuario.id, usuario.password_hash]);
+      if (!fila) return false;
+      await tx.run('DELETE FROM sesiones WHERE usuario_id=$1', [req.usuario.id]);
+      return true;
+    });
+    if (!aplicada) return res.status(409).json({ error: 'La contraseña cambió. Iniciá sesión de nuevo.' });
     res.clearCookie('duvly_session', { path: '/' });
     res.json({ ok: true, mensaje: 'Contraseña actualizada. Inicia sesión de nuevo.' });
   } catch (err) {
-    if (err.message?.includes('al menos 8')) return res.status(400).json({ error: err.message });
+    if (err.code === 'PASSWORD_INVALIDA') return res.status(400).json({ error: err.message });
     next(err);
   }
 });
 
-router.get('/usuarios', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.get('/usuarios', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const sql = req.usuario.rol === 'dueno'
       ? 'SELECT id, nombre, email, rol, activo FROM usuarios WHERE eliminado = FALSE ORDER BY id'
@@ -103,7 +110,7 @@ async function usuarioGestionable(req, res) {
   return target;
 }
 
-router.post('/usuarios', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.post('/usuarios', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const { nombre, email, password, rol } = req.body;
     const validado = validarDatos(nombre, email);
@@ -111,17 +118,17 @@ router.post('/usuarios', autenticar, permitir('administrador', 'dueno'), async (
       return res.status(400).json({ error: 'Datos de usuario inválidos' });
     }
     const hash = await hashPassword(password);
-    const row = await db.get('INSERT INTO usuarios (nombre, email, password_hash, rol, password_temporal) VALUES ($1,$2,$3,$4,TRUE) RETURNING id,nombre,email,rol', [validado.nombre, validado.email, hash, rol]);
+    const row = await db.get('INSERT INTO usuarios (nombre, email, password_hash, rol, password_temporal) VALUES ($1,$2,$3,$4,FALSE) RETURNING id,nombre,email,rol', [validado.nombre, validado.email, hash, rol]);
     res.status(201).json(row);
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Ese correo ya está registrado' });
     if (err.statusCode) return res.status(err.statusCode).json({ error: err.message });
-    if (err.message?.includes('al menos 8')) return res.status(400).json({ error: err.message });
+    if (err.code === 'PASSWORD_INVALIDA') return res.status(400).json({ error: err.message });
     next(err);
   }
 });
 
-router.patch('/usuarios/:id/activo', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.patch('/usuarios/:id/activo', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const activo = req.body?.activo;
@@ -140,7 +147,7 @@ router.patch('/usuarios/:id/activo', autenticar, permitir('administrador', 'duen
   } catch (err) { next(err); }
 });
 
-router.patch('/usuarios/:id', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.patch('/usuarios/:id', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const target = await usuarioGestionable(req, res); if (!target) return;
     const { nombre, email, rol } = req.body || {};
@@ -162,7 +169,7 @@ router.patch('/usuarios/:id', autenticar, permitir('administrador', 'dueno'), as
   }
 });
 
-router.delete('/usuarios/:id', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.delete('/usuarios/:id', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const target = await usuarioGestionable(req, res); if (!target) return;
     // Eliminación lógica: cuentas y auditoría permanecen para trazabilidad.
@@ -174,7 +181,7 @@ router.delete('/usuarios/:id', autenticar, permitir('administrador', 'dueno'), a
   } catch (err) { next(err); }
 });
 
-router.post('/usuarios/:id/restablecer-password', autenticar, permitir('administrador', 'dueno'), async (req, res, next) => {
+router.post('/usuarios/:id/restablecer-password', autenticar, exigirCambioReal, permitir('administrador', 'dueno'), async (req, res, next) => {
   try {
     const target = await usuarioGestionable(req, res); if (!target) return;
     // La contraseña temporal solo se devuelve una vez, por HTTPS, al responsable.

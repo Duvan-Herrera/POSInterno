@@ -46,18 +46,27 @@ function protegerPaginas(req, res, next) {
   next();
 }
 
+function exigirCambioReal(req,res,next) {
+  if (req.usuario?.password_temporal) return res.status(403).json({
+    error: 'Cambiá tu contraseña temporal antes de continuar', cambiar_password: true,
+  });
+  next();
+}
+
 // El navegador debe efectuar solicitudes de escritura desde el mismo origen.
 function protegerOrigen(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const origin = req.get('origin');
-  const host = req.get('x-forwarded-host') || req.get('host');
+  const host = req.get('host');
   if (!origin || !host) return res.status(403).json({ error: 'Origen no autorizado' });
   try {
-    if (new URL(origin).host !== host) throw new Error('Origen distinto');
+    const url = new URL(origin);
+    if (url.host !== host || url.origin !== origin ||
+        (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')) throw new Error('Origen distinto');
   } catch {
     return res.status(403).json({ error: 'Origen no autorizado' });
   }
   next();
 }
 
-module.exports = { cookies, autenticar, permitir, protegerPaginas, protegerOrigen };
+module.exports = { cookies, autenticar, permitir, protegerPaginas, protegerOrigen, exigirCambioReal };

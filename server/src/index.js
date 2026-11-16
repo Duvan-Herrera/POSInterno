@@ -14,6 +14,7 @@ async function arrancar() {
 }
 
 arrancar().catch((err) => {
-  console.error('No se pudo arrancar el servidor:', err);
+  const codigo = /^[A-Z0-9_]{1,40}$/.test(err?.code || '') ? err.code : 'ARRANQUE';
+  console.error('No se pudo arrancar el servidor. Revisá configuración, TLS y migraciones. Código:', codigo);
   process.exit(1);
 });

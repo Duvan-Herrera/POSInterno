@@ -694,11 +694,11 @@
           <h2>${window.DUVLY_RESTAURANTE?.nombre || 'Rancho del Marisco'}</h2>
           <p class="centrado" style="color:#c1522e; font-weight:700;">PREFACTURA — no es un documento de cobro</p>
           <hr>
-          <p>${cuentaActual.puntos.map((p) => p.etiqueta).join(' + ')}</p>
+          <p>${escapar(cuentaActual.puntos.map((p) => p.etiqueta).join(' + '))}</p>
           <hr>
           ${filas || '<p style="color:#a5947a;">No hay items pendientes para esta selección.</p>'}
           <hr>
-          <div class="linea-item" style="font-weight:700; font-size:16px;"><span>${etiquetaMostrada}</span><span>${totalMostrado}</span></div>
+          <div class="linea-item" style="font-weight:700; font-size:16px;"><span>${escapar(etiquetaMostrada)}</span><span>${totalMostrado}</span></div>
         </div>`;
 
       document.getElementById('modal-prefactura').style.display = 'flex';

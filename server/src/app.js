@@ -14,7 +14,13 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', [
+    "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.supabase.co", "connect-src 'self'",
+    "frame-src 'self' about:", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+  ].join('; '));
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   res.setHeader('Cache-Control', 'no-store');
   next();
 });
@@ -131,7 +137,7 @@ app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..'
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.use((err, req, res, next) => {
-  console.error('Error de servidor:', err);
+  console.error('Error de servidor:', /^[A-Z0-9_]{1,40}$/.test(err?.code || '') ? err.code : 'INTERNO');
   if (res.headersSent) return next(err);
   res.status(500).json({ error: 'Error interno del servidor' });
 });

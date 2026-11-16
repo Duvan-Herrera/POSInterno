@@ -80,6 +80,9 @@ router.post('/platos/:id/foto', permitir('administrador', 'dueno'),
   async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Plato inválido' });
+    if (process.env.DUVLY_FOTOS_HABILITADAS !== 'true') {
+      return res.status(403).json({ error: 'La carga de fotos está deshabilitada para este local' });
+    }
     const foto = req.body;
     const tipo = Buffer.isBuffer(foto) ? tipoImagen(foto) : null;
     if (!tipo || foto.length > 3 * 1024 * 1024) {

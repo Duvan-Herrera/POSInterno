@@ -7,19 +7,9 @@ const { Pool, types } = require('pg');
 // grandes, así que lo forzamos a número normal para no tener bugs de "0" (texto) vs 0.
 types.setTypeParser(20, (valor) => parseInt(valor, 10));
 
-// DATABASE_URL viene de Supabase (Project Settings > Database > Connection string).
-// Para pruebas locales sin Supabase, cae de vuelta a un Postgres local.
-const connectionString =
-  process.env.DATABASE_URL ||
-  'postgresql://postgres:postgres@localhost:5432/rancho_test';
-
-// Sin esto, Postgres/Supabase guarda NOW() en UTC — así que cualquier venta hecha
-// después de las 6pm hora de Costa Rica (UTC-6) quedaba fechada al día SIGUIENTE.
-// Se fija como parámetro de la propia conexión (no con un SET aparte después de
-// conectar) para que quede listo desde el primer instante, sin condiciones de carrera.
+const { opcionesConexion } = require('./configConexion');
 const pool = new Pool({
-  connectionString,
-  ssl: connectionString.includes('localhost') ? false : { rejectUnauthorized: false },
+  ...opcionesConexion(process.env),
   max: 10,
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
@@ -362,6 +352,12 @@ async function iniciar() {
   if (await organizarBar(codigoRestaurante, transaccion)) console.log('Secciones de bebidas actualizadas');
   const { completarBebidas } = require('./catalogos/completarBebidas');
   if (await completarBebidas(codigoRestaurante, transaccion)) console.log('Bebidas adicionales cargadas');
+  await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '002_privacidad.sql'), 'utf8'));
+  await pool.query('DELETE FROM limite_acceso WHERE vence_en < NOW()');
+  const limpiar = setInterval(() => {
+    pool.query('DELETE FROM limite_acceso WHERE vence_en < NOW()').catch(() => console.warn('No se pudo limpiar el límite de acceso'));
+  }, 60 * 60 * 1000);
+  limpiar.unref();
 }
 
 module.exports = { db, pool, iniciar, transaccion, verificarIdentidadRestaurante };

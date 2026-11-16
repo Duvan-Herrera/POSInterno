@@ -1,3 +1,9 @@
+function textoRecibo(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[c]);
+    }
+
 const ExcelJS = require('exceljs');
 const { db } = require('../db');
 const { enviarCorreo } = require('./correoService');
@@ -33,7 +39,7 @@ function plantillaCorreo(subtitulo, cuerpoHtml) {
       <p style="color:#ffffff; margin:4px 0 0; font-size:13px;">Reporte interno de inventario</p>
     </div>
     <div style="padding:24px 32px; background:${tema.fondo};color:${tema.texto};">
-      <p style="font-size:12px; color:${tema.texto}; text-transform:uppercase; letter-spacing:0.8px; margin:0 0 2px;">${subtitulo}</p>
+      <p style="font-size:12px; color:${tema.texto}; text-transform:uppercase; letter-spacing:0.8px; margin:0 0 2px;">${textoRecibo(subtitulo)}</p>
       <p style="font-size:12px; color:${tema.texto}; margin:0 0 20px;">Generado el ${fecha}</p>
       ${cuerpoConTema}
     </div>
@@ -63,18 +69,18 @@ function construirHtmlReporte(insumos) {
         .map(
           (i) => `
         <tr>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${i.nombre}</td>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${i.stock_inicial} ${i.unidad_medida}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${textoRecibo(i.nombre)}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${i.stock_inicial} ${textoRecibo(i.unidad_medida)}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;">${i.unidades_vendidas}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;">${i.consumo_interno}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;"><strong>${i.stock_actual}</strong></td>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${i.proveedor_nombre || '-'}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${textoRecibo(i.proveedor_nombre || '-')}</td>
         </tr>`
         )
         .join('');
 
       return `
-        <h3 style="font-family:sans-serif;text-transform:capitalize;margin:18px 0 6px;color:#4a3324;">${categoria.replace('_', ' ')}</h3>
+        <h3 style="font-family:sans-serif;text-transform:capitalize;margin:18px 0 6px;color:#4a3324;">${textoRecibo(categoria.replace('_', ' '))}</h3>
         <table style="border-collapse:collapse;font-family:sans-serif;font-size:13px;width:100%;">
           <thead>
             <tr style="text-align:left;background:#f1e8d4;">
@@ -221,7 +227,7 @@ async function enviarNotificacionRelleno(reporte) {
   const asunto = `Reabastecimiento: ${reporte.nombre} - ${new Date().toLocaleDateString('es-CR')}`;
   const cuerpo = `
     <table style="border-collapse:collapse;font-family:sans-serif;font-size:14px;width:100%;">
-      <tr><td style="padding:6px 0;color:#7a6650;">Producto</td><td style="padding:6px 0;font-weight:bold;">${reporte.nombre}</td></tr>
+      <tr><td style="padding:6px 0;color:#7a6650;">Producto</td><td style="padding:6px 0;font-weight:bold;">${textoRecibo(reporte.nombre)}</td></tr>
       <tr><td style="padding:6px 0;color:#7a6650;">Había</td><td style="padding:6px 0;">${reporte.habia}</td></tr>
       <tr><td style="padding:6px 0;color:#7a6650;">Se agregó</td><td style="padding:6px 0;color:#3b6d11;font-weight:bold;">+${reporte.seAgrego}</td></tr>
       <tr><td style="padding:6px 0;color:#7a6650;">Ahora hay</td><td style="padding:6px 0;font-weight:bold;">${reporte.ahora}</td></tr>
@@ -345,16 +351,16 @@ async function enviarReporteRellenoMultiple(reportes, email) {
         .map(
           (r) => `
         <tr>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${r.nombre}</td>
-          <td style="padding:8px;border-bottom:1px solid #eee;">${r.habia} ${r.unidad_medida}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${textoRecibo(r.nombre)}</td>
+          <td style="padding:8px;border-bottom:1px solid #eee;">${r.habia} ${textoRecibo(r.unidad_medida)}</td>
           <td style="padding:8px;border-bottom:1px solid #eee;color:#3b6d11;font-weight:bold;">+${r.seAgrego}</td>
-          <td style="padding:8px;border-bottom:1px solid #eee;"><strong>${r.ahora} ${r.unidad_medida}</strong></td>
+          <td style="padding:8px;border-bottom:1px solid #eee;"><strong>${r.ahora} ${textoRecibo(r.unidad_medida)}</strong></td>
         </tr>`
         )
         .join('');
 
       return `
-        <h3 style="font-family:sans-serif;text-transform:capitalize;margin:18px 0 6px;color:#4a3324;">${categoria.replace('_', ' ')}</h3>
+        <h3 style="font-family:sans-serif;text-transform:capitalize;margin:18px 0 6px;color:#4a3324;">${textoRecibo(categoria.replace('_', ' '))}</h3>
         <table style="border-collapse:collapse;font-family:sans-serif;font-size:13px;width:100%;">
           <thead>
             <tr style="text-align:left;background:#f1e8d4;">
