@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Reportes · Rancho del Marisco</title>
 <link rel="stylesheet" href="/css/estilo.css">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/app-icon.png">
+<script src="/js/pwa.js" defer></script>
 <style>
+  .encabezado-ventas {display:flex;align-items:center;gap:16px;margin-bottom:16px;}
+  .encabezado-ventas .seccion-titulo {margin:0;}
+  .logo-ventas {display:block;width:clamp(64px,16vw,96px);height:auto;aspect-ratio:1;object-fit:contain;border-radius:15px;background:#fff;flex-shrink:0;}
   .grafico { display:flex; align-items:flex-end; gap:6px; height:180px; padding:10px 4px; overflow-x:auto; }
   .barra-col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:34px; height:100%; }
   .barra-valor { font-size:11px; color:#4a3324; margin-bottom:4px; white-space:nowrap; }
@@ -27,7 +33,10 @@
   </div>
 
   <div class="contenido">
-    <div class="seccion-titulo">Análisis de ventas</div>
+    <div class="encabezado-ventas">
+      <img class="logo-ventas" src="/logo-reporte.png?v=logos47" width="96" height="96" alt="">
+      <div class="seccion-titulo">Análisis de ventas</div>
+    </div>
     <div class="filtros-ventas-admin">
       <label class="filtro-periodo-admin" for="periodo-ventas-admin">Período
         <select id="periodo-ventas-admin" onchange="cambiarPeriodoVentas()">

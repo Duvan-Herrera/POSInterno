@@ -34,10 +34,13 @@ app.get('/app.webmanifest', (req, res) => {
     short_name: restaurante.corto,
     display: 'standalone', lang: 'es-CR', background_color: '#faf7ef', theme_color: color,
     icons: [192, 512].map(size => ({
-      src: '/icons/' + codigoRestaurante + '-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
+      src: '/icons/' + codigoRestaurante + '-' + size + '.png?v=logos47', sizes: size + 'x' + size, type: 'image/png',
       purpose: 'any maskable',
     })),
   }));
+});
+app.get('/logo-reporte.png', (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/icons', codigoRestaurante + '-reporte.png'));
 });
 app.get('/app-icon.png', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/icons', codigoRestaurante + '-192.png'));

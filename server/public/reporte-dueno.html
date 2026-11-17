@@ -19,7 +19,11 @@
     .selector-reportes {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:24px;}
     .selector-reportes .owner-card {display:flex;flex-direction:column;align-items:flex-start;gap:8px;}
     .selector-reportes .owner-card[data-seleccionado="true"] {border-color:#596e88;box-shadow:0 0 0 1px #596e88;}
-    .selector-reportes .rest-icon {margin-bottom:4px;}
+    .selector-reportes .rest-icon {margin-bottom:4px;width:92px;height:92px;font-size:32px;}
+    .selector-reportes .rest-logo, .logo-reporte-activo {display:block;width:92px;height:92px;object-fit:contain;background:#fff;border:1px solid #edf0f4;border-radius:15px;margin-bottom:4px;}
+    .encabezado-reporte-activo {display:flex;align-items:center;gap:14px;}
+    .logo-reporte-activo {width:56px;height:56px;flex:none;margin:0;}
+    .logo-reporte-activo[hidden] {display:none;}
     .selector-reportes h2 {margin:0;}
     .selector-reportes p {min-height:0;margin:0 0 4px;}
     .selector-reportes button {margin-top:auto;width:fit-content;max-width:100%;}
@@ -39,7 +43,10 @@
     <h1 class="owner-title">Ventas de tus locales</h1>
     <p class="owner-lead">Compará los locales o revisá uno en detalle, sin salir de este panel.</p>
     <section id="selector-locales" class="owner-cards selector-reportes" aria-label="Elegí un reporte"></section>
-    <h2 id="titulo-reporte" tabindex="-1">Reporte de todos los locales</h2>
+    <div class="encabezado-reporte-activo">
+      <img id="logo-reporte-activo" class="logo-reporte-activo" width="56" height="56" alt="" hidden>
+      <h2 id="titulo-reporte" tabindex="-1">Reporte de todos los locales</h2>
+    </div>
     <div class="filtros-ventas-admin">
       <label class="filtro-periodo-admin" for="periodo-ventas-dueno">Período
         <select id="periodo-ventas-dueno" onchange="cambiarPeriodoVentas()">
@@ -138,10 +145,11 @@
       { id:'rancho', nombre:'Rancho del Marisco', tema:'marino', icono:'🌊' },
       { id:'cancha', nombre:'SportBar La Cancha', tema:'deportivo', icono:'⚽' },
       { id:'aqui_es', nombre:'Bar y Restaurante Aquí Es', tema:'naranja', icono:'🍽️' },
-      { id:'soda_nunez', nombre:'Soda Núñez', tema:'cafe', icono:'☕' },
+      { id:'soda_nunez', nombre:'Soda Núñez #1', tema:'cafe', icono:'☕' },
       { id:'soda_nunez_2', nombre:'Soda Núñez #2', tema:'cafe', icono:'🍽️' },
       { id:'todos', nombre:'Todos los locales', icono:'📊' },
     ];
+    const logoReporte = id => '/icons/' + id + '-reporte.png?v=logos47';
     let filtroLocal = 'todos';
     const tarjetas = new Map();
     function crearTarjetas() {
@@ -150,8 +158,17 @@
         const card=document.createElement('article');
         card.className='owner-card';
         if(local.tema) card.dataset.tema=local.tema;
-        const icono=crearTexto('div',local.icono,'rest-icon');
-        icono.setAttribute('aria-hidden','true');
+        let icono;
+        if (local.id==='todos') {
+          icono=crearTexto('div',local.icono,'rest-icon');
+          icono.setAttribute('aria-hidden','true');
+        } else {
+          icono=document.createElement('img');
+          icono.className='rest-logo';
+          icono.src=logoReporte(local.id);
+          icono.alt='';
+          icono.width=icono.height=92;
+        }
         const nota=crearTexto('p',local.id==='todos'?'Resumen general y ventas por local.':'Ventas y detalle de este restaurante.');
         const boton=crearTexto('button',local.id==='todos'?'Ver todos los reportes':'Consultar reporte','boton');
         boton.type='button';
@@ -174,6 +191,10 @@
         if(id!=='todos') nota.textContent='Ventas y detalle de este restaurante.';
       }
       const nombre=opcionesReporte.find(l=>l.id===filtroLocal).nombre;
+      const imagen=document.getElementById('logo-reporte-activo');
+      imagen.hidden=filtroLocal==='todos';
+      if (imagen.hidden) imagen.removeAttribute('src');
+      else imagen.src=logoReporte(filtroLocal);
       document.getElementById('titulo-reporte').textContent=filtroLocal==='todos'?'Reporte de todos los locales':'Reporte de '+nombre;
     }
     function mostrarResumenLocal(local) {
