@@ -41,10 +41,41 @@ router.post('/cuentas/:id/subcuentas', async (req, res) => {
 });
 
 // Un identificador por base evita enviar una cola vieja a una base reemplazada.
-const { db } = require('../db');
+const { db, transaccion } = require('../db');
+const comandas = require('../services/comandasService');
 const { permitir } = require('../middleware/auth');
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const caja = permitir('mesero', 'administrador');
+const idPositivo = n => Number.isSafeInteger(n) && n > 0 && n <= 2147483647;
+router.put('/cuentas/:id/items/:itemId/detalle-cocina', caja, async (req,res,next) => {
+  const id=Number(req.params.id), itemId=Number(req.params.itemId);
+  if (!idPositivo(id) || !idPositivo(itemId)) return res.status(400).json({error:'Cuenta o producto inválido.'});
+  try {
+    await comandas.editarDetalle(transaccion,id,itemId,req.body?.detalle);
+    res.json(await cuentaService.obtenerCuenta(id));
+  } catch(err) {
+    if (err.comandaStatus) return res.status(err.comandaStatus).json({error:err.message});
+    next(err);
+  }
+});
+router.post('/cuentas/:id/comandas', caja, async (req,res,next) => {
+  const id=Number(req.params.id), filtro=req.body?.filtro;
+  if (!idPositivo(id) || (filtro!=='todos' && filtro!==null && !idPositivo(filtro))) return res.status(400).json({error:'Cuenta o selección inválida.'});
+  try {
+    const ids=await comandas.enviarACocina(transaccion,id,filtro);
+    res.json({ids});
+  } catch(err) {
+    if (err.comandaStatus) return res.status(err.comandaStatus).json({error:err.message});
+    next(err);
+  }
+});
+router.get('/cocina/comandas', caja, async (req,res,next) => {
+  try {
+    res.json(await db.all(`SELECT id, cuenta_id, nombre_cuenta, mesas, lineas, creada_en
+      FROM comandas_cocina WHERE creada_en >= date_trunc('day',NOW() AT TIME ZONE 'America/Costa_Rica') AT TIME ZONE 'America/Costa_Rica'
+      ORDER BY creada_en DESC, id DESC LIMIT 150`));
+  } catch(err) { next(err); }
+});
 router.get('/offline-contexto', caja, async (req, res, next) => {
   try {
     const fila = await db.get('SELECT id FROM identidad_pedidos_offline WHERE singleton=TRUE');

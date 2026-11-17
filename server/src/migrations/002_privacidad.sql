@@ -15,7 +15,7 @@ DECLARE
     'zonas', 'puntos_servicio', 'grupos_mesa', 'grupo_puntos', 'categorias',
     'platos', 'precios_plato', 'proveedores', 'insumos', 'receta_insumo',
     'pedidos_proveedor', 'items_pedido', 'cuentas', 'subcuentas', 'items_cuenta',
-    'ajustes_precio', 'pagos', 'pagos_metodos', 'pagos_items', 'rellenos_stock',
+    'comandas_cocina', 'ajustes_precio', 'pagos', 'pagos_metodos', 'pagos_items', 'rellenos_stock',
     'consumos_internos', 'historial_anulaciones', 'mermas', 'historial_liberaciones_mesa', 'configuracion_reportes',
     'destinatarios_reporte', 'reportes_enviados', 'usuarios', 'sesiones', 'operaciones_pedido',
     'identidad_pedidos_offline', 'identidad_restaurante', 'catalogos_aplicados', 'limite_acceso'

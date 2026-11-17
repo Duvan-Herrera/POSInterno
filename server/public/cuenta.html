@@ -107,6 +107,13 @@
     .menu-catalogo {position:sticky;top:36px;}
     .sidebar-categorias {flex-direction:column;max-height:calc(100dvh - 142px);overflow:auto;}
   }
+  .control-comanda {display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--duvly-borde,#d9c49c);border-radius:12px;}
+  .control-comanda .boton {min-height:44px;}
+  .detalle-cocina {margin:0;padding:7px 9px;border-inline-start:4px solid currentColor;overflow-wrap:anywhere;font-weight:750;}
+  .estado-cocina {font-size:.8rem;font-weight:650;margin:4px 0 0;}
+  #dialogo-detalle-cocina {width:min(440px,calc(100% - 28px));max-width:none;box-sizing:border-box;background:var(--duvly-superficie,#fff);color:var(--duvly-texto,#302018);padding:18px;border:1px solid var(--duvly-borde,#d9c49c);border-radius:14px;}
+  #dialogo-detalle-cocina::backdrop {background:#0008;}
+  #nota-cocina {width:100%;box-sizing:border-box;font:inherit;padding:10px;}
 </style>
   <link rel="manifest" href="/app.webmanifest">
   <link rel="apple-touch-icon" href="/app-icon.png">
@@ -159,6 +166,13 @@
           <a href="/contingencia.html" id="ver-pendientes" hidden>Revisar pedidos pendientes</a>
         </div>
 
+        <section class="control-comanda" aria-label="Comandas para cocina">
+          <strong>Comanda de cocina</strong>
+          <span id="comanda-pendientes" role="status"></span>
+          <button id="enviar-comanda" class="boton" type="button" onclick="enviarComanda()" disabled>Enviar comanda</button>
+          <a href="/cocina.html">Ver comandas de cocina</a>
+        </section>
+
         <div class="fila saldo-cuenta">
           <span id="etiqueta-saldo">Saldo pendiente</span>
           <span class="total-grande" id="saldo-pendiente">₡0</span>
@@ -172,6 +186,20 @@
       </div>
     </div>
   </div>
+
+  <dialog id="dialogo-detalle-cocina" aria-labelledby="titulo-detalle-cocina">
+    <form id="form-detalle-cocina" onsubmit="guardarDetalleCocina(event)">
+      <h2 id="titulo-detalle-cocina">Detalle para cocina</h2>
+      <p id="producto-detalle-cocina"></p>
+      <label for="nota-cocina">Indicación opcional</label>
+      <textarea id="nota-cocina" maxlength="200" rows="3" placeholder="Ejemplo: Sin arroz"></textarea>
+      <p id="error-detalle-cocina" role="alert"></p>
+      <div class="fila-pedido-acciones" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="boton secundario" onclick="document.getElementById('dialogo-detalle-cocina').close()">Volver</button>
+        <button type="submit" class="boton">Guardar detalle</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="modal-prefactura" class="modal-fondo" style="display:none;">
     <div class="modal" style="width:380px;">
@@ -229,6 +257,7 @@
       editandoPedido = bloquear;
       document.querySelectorAll('[data-agregar-item], #select-subcuenta, #btn-agregar-persona')
         .forEach(control => { control.disabled = bloquear; });
+      actualizarBotonComanda();
     }
 
     const offline = window.DuvlyContingencia;
@@ -578,6 +607,61 @@
       return item.tamano ? `${item.plato_nombre} (${item.tamano})` : item.plato_nombre;
     }
 
+    function pendientesCocina() {
+      return (cuentaActual?.items || []).filter(i => i.estado === 'pendiente' && i.va_a_cocina && !i.comanda_cocina_id &&
+        (filtroPersona === 'todos' || i.subcuenta_id === (filtroPersona === '' ? null : filtroPersona)));
+    }
+    function actualizarBotonComanda() {
+      const boton = document.getElementById('enviar-comanda');
+      const cantidad = pendientesCocina().reduce((n, i) => n + Number(i.cantidad), 0);
+      boton.disabled = editandoPedido || usandoCopia || cantidad === 0 || cuentaActual?.estado !== 'abierta';
+      document.getElementById('comanda-pendientes').textContent = usandoCopia
+        ? 'Sin conexión. La comanda todavía no se ha enviado.'
+        : cantidad ? cantidad + (cantidad === 1 ? ' producto pendiente para cocina' : ' productos pendientes para cocina')
+        : 'Sin productos pendientes para cocina.';
+    }
+    let itemDetalleCocina=null;
+    function abrirDetalleCocina(id) {
+      if (editandoPedido) return;
+      if (usandoCopia) return avisoPedido('Guardá el detalle cuando se restablezca la conexión.', 'error');
+      const item=cuentaActual?.items.find(i => i.id === id && i.estado === 'pendiente' && i.va_a_cocina && !i.comanda_cocina_id);
+      if (!item) return;
+      itemDetalleCocina=id;
+      document.getElementById('producto-detalle-cocina').textContent=item.cantidad+' × '+rotulo(nombreItem(item))+
+        (item.cantidad > 1 ? ' · El detalle se aplica a todas las unidades de esta línea.' : '');
+      document.getElementById('nota-cocina').value=item.notas || '';
+      document.getElementById('error-detalle-cocina').textContent='';
+      document.getElementById('dialogo-detalle-cocina').showModal();
+    }
+    async function guardarDetalleCocina(event) {
+      event.preventDefault();
+      if (editandoPedido || !itemDetalleCocina) return;
+      bloquearEdicionPedido(true);
+      try {
+        const detalle=document.getElementById('nota-cocina').value;
+        const cuenta=await apiPut(`/cuentas/${cuentaId}/items/${itemDetalleCocina}/detalle-cocina`,{detalle});
+        ++revisionCuenta;
+        aplicarCuenta(cuenta);
+        document.getElementById('dialogo-detalle-cocina').close();
+        avisoPedido('Detalle guardado.', 'ok');
+      } catch(err) {
+        document.getElementById('error-detalle-cocina').textContent=err.message;
+      } finally { bloquearEdicionPedido(false); }
+    }
+    async function enviarComanda() {
+      if (editandoPedido || usandoCopia || !pendientesCocina().length) return;
+      bloquearEdicionPedido(true);
+      try {
+        if (await pedidosPorRevisar()) throw new Error('Primero sincronizá los productos guardados en este dispositivo.');
+        const filtro=filtroPersona === '' ? null : filtroPersona;
+        const resultado=await apiPost(`/cuentas/${cuentaId}/comandas`,{filtro});
+        avisoPedido(resultado.ids.length ? 'Comanda enviada a cocina.' : 'Ya no hay productos nuevos para enviar.', 'ok');
+        await cargar();
+      } catch(err) {
+        avisoPedido('Comanda no confirmada. ' + err.message, 'error');
+      } finally { bloquearEdicionPedido(false); }
+    }
+
     function filaItem(item, mostrarCheckbox = true) {
       return `
         <div class="fila-pedido">
@@ -595,9 +679,12 @@
             </div>
             <div class="importe-pedido">₡${formatoMoneda(item.precio_unitario * item.cantidad)}</div>
           </div>
+          ${item.va_a_cocina && item.notas ? `<p class="detalle-cocina">Cocina: ${escapar(item.notas)}</p>` : ''}
+          ${item.comanda_cocina_id ? `<p class="estado-cocina">Enviado a cocina · #${item.comanda_cocina_id}</p>` : ''}
           ${
             item.estado === 'pendiente'
               ? `<div class="fila-pedido-acciones">
+                   ${item.va_a_cocina && !item.comanda_cocina_id ? `<button type="button" class="boton secundario diminuto" onclick="abrirDetalleCocina(${item.id})">${item.notas ? 'Editar detalle' : 'Agregar detalle'}</button>` : ''}
                    <button class="boton secundario diminuto" onclick="ajustarPrecio(${item.id}, ${item.precio_unitario})">Ajustar precio</button>
                    <button class="boton peligro diminuto" onclick="quitarItem(${item.id})">Quitar</button>
                  </div>`
@@ -607,6 +694,7 @@
     }
 
     function renderizarItems(cuenta, personasActivas) {
+      actualizarBotonComanda();
       const lista = document.getElementById('lista-items');
       const pendientes = cuenta.items.filter((i) => i.estado === 'pendiente');
 
@@ -673,7 +761,10 @@
     }
 
     async function quitarItem(itemId) {
-      const confirmado = await confirmarAccion('¿Quitar este plato de la cuenta? El cliente ya no lo quiere.', 'Sí, quitar');
+      const enviado = cuentaActual?.items.find(i => i.id === itemId)?.comanda_cocina_id;
+      const confirmado = await confirmarAccion(enviado
+        ? 'Este plato ya se envió a cocina. Si lo quitás, avisá a cocina por separado.'
+        : '¿Quitar este plato de la cuenta? El cliente ya no lo quiere.', 'Sí, quitar');
       if (!confirmado) return;
       await apiDelete(`/items/${itemId}`);
       await cargar();

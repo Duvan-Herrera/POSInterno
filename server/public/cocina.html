@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es-CR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cocina · Duvly</title>
+<link rel="stylesheet" href="/css/estilo.css">
+<style>
+  .cocina-panel {max-width:1050px;margin:auto;padding:clamp(12px,3vw,26px);}
+  .cocina-panel h1 {margin:.4em 0;}
+  .cocina-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;}
+  .cocina-lista {display:grid;gap:8px;}
+  .cocina-lista button {text-align:left;min-height:48px;white-space:normal;overflow-wrap:anywhere;}
+  .cocina-lista button[aria-pressed="true"] {outline:2px solid currentColor;outline-offset:-4px;font-weight:800;}
+  .ticket-cocina {margin:12px 0 0;padding:14px;background:#fff;color:#000;border:1px solid #aaa;border-radius:8px;font:16px/1.3 system-ui,sans-serif;overflow-wrap:anywhere;}
+  .ticket-cocina[hidden] {display:none;}
+  .ticket-cocina header {border-bottom:3px solid #000;padding-bottom:8px;}
+  .ticket-cocina h2 {font-size:1.5em;line-height:1.1;margin:.32em 0;font-weight:900;text-transform:uppercase;color:#000;}
+  .ticket-cocina .identificacion {font-weight:800;margin:0;}
+  .ticket-cocina ol {padding:0;list-style:none;margin:0;}
+  .ticket-cocina li {padding:10px 0;border-bottom:1px dashed #000;break-inside:avoid;}
+  .ticket-cocina .plato {font-size:1.05em;font-weight:750;margin:0;}
+  .ticket-cocina .indicacion {display:block;font-size:1.32em;line-height:1.2;font-weight:900;text-transform:uppercase;
+    color:#000;background:#fff;border:2px solid #000;margin:6px 0 0;padding:5px;}
+  .ticket-cocina .indicacion-titulo {display:block;font-size:.55em;letter-spacing:.06em;margin-bottom:2px;}
+  @media(max-width:680px) {.cocina-grid {grid-template-columns:minmax(0,1fr);} .cocina-lista {max-height:260px;overflow:auto;}}
+  @media print {
+    @page {margin:3mm;}
+    html,body {margin:0!important;padding:0!important;background:#fff!important;color:#000!important;}
+    .no-imprimir {display:none!important;}
+    .cocina-panel,.cocina-grid,.cocina-col {display:block;padding:0;margin:0;}
+    .ticket-cocina {margin:0 auto;max-width:74mm;border:0;padding:0;box-sizing:border-box;font:11pt/1.22 Arial,sans-serif;}
+    .ticket-cocina h2 {font-size:17pt;}
+    .ticket-cocina .indicacion {font-size:16pt;border:1.5pt solid black;padding:1.4mm;font-weight:900;}
+    .ticket-cocina .indicacion-titulo {font-size:9pt;}
+    .ticket-cocina li {padding:2mm 0;}
+  }
+</style>
+</head>
+<body>
+<main class="cocina-panel">
+  <header class="no-imprimir"><a href="/">← Volver a mesas</a><h1>Comandas de cocina</h1>
+  <p id="estado-cocina" role="status">Buscando comandas…</p></header>
+  <div class="cocina-grid">
+    <section class="no-imprimir" aria-label="Comandas de hoy"><div class="cocina-lista" id="lista-comandas"></div></section>
+    <section class="cocina-col" aria-label="Comanda seleccionada">
+      <button type="button" id="imprimir-comanda" class="boton no-imprimir" disabled>Imprimir comanda</button>
+      <article class="ticket-cocina" id="ticket-comanda" hidden></article>
+    </section>
+  </div>
+</main>
+<script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
+<script src="/js/rotulos.js"></script><script src="/js/api.js"></script>
+<script>
+  const reloj=new Intl.DateTimeFormat('es-CR',{timeZone:'America/Costa_Rica',hour:'numeric',minute:'2-digit'});
+  const lista=document.getElementById('lista-comandas');
+  const ticket=document.getElementById('ticket-comanda');
+  const imprimir=document.getElementById('imprimir-comanda');
+  const estado=document.getElementById('estado-cocina');
+  let actual=null, firma='', consultando=false;
+  function texto(etiqueta, valor, clase) {
+    const nodo=document.createElement(etiqueta);
+    nodo.textContent=valor;
+    if(clase) nodo.className=clase;
+    return nodo;
+  }
+  function encabezado(c) {
+    return c.mesas+' · '+(c.nombre_cuenta || 'Cuenta '+c.cuenta_id);
+  }
+  function mostrar(c) {
+    actual=c.id;
+    const encabezadoTicket=document.createElement('header');
+    encabezadoTicket.append(texto('p','COCINA · COMANDA '+c.id,'identificacion'),
+      texto('h2',encabezado(c)),texto('time',reloj.format(new Date(c.creada_en))));
+    const platos=document.createElement('ol');
+    for(const l of c.lineas) {
+      const li=document.createElement('li');
+      const variante=l.variante ? ' · '+rotulo(l.variante) : '';
+      li.append(texto('p',l.cantidad+' × '+rotulo(l.nombre)+variante,'plato'));
+      if(l.detalle) {
+        const detalle=texto('p','','indicacion');
+        detalle.append(texto('span','DETALLE','indicacion-titulo'),document.createTextNode(l.detalle));
+        li.append(detalle);
+      }
+      platos.append(li);
+    }
+    ticket.replaceChildren(encabezadoTicket,platos);
+    ticket.hidden=false;
+    imprimir.disabled=false;
+    lista.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed',String(Number(b.dataset.id)===actual)));
+  }
+  async function cargarCocina() {
+    if(consultando || document.hidden) return;
+    consultando=true;
+    try {
+      const comandas=await apiGet('/cocina/comandas');
+      const cambio=comandas.map(c=>c.id).join(',');
+      if(cambio!==firma) {
+        firma=cambio;
+        lista.replaceChildren();
+        for(const c of comandas) {
+          const b=texto('button','#'+c.id+' · '+encabezado(c)+' · '+reloj.format(new Date(c.creada_en)),'boton secundario');
+          b.type='button';
+          b.dataset.id=c.id;
+          b.addEventListener('click',()=>mostrar(c));
+          lista.append(b);
+        }
+        const seleccion=comandas.find(c=>c.id===actual)||comandas[0];
+        if(seleccion) mostrar(seleccion);
+        else {ticket.hidden=true; imprimir.disabled=true; actual=null;}
+      }
+      const mensaje=comandas.length ? comandas.length+' comandas de hoy. Elegí una para revisar o imprimir.' : 'Todavía no hay comandas hoy.';
+      if(estado.textContent!==mensaje) estado.textContent=mensaje;
+    } catch {
+      const mensaje='No se pudo consultar cocina. Verificá la conexión. Las comandas ya cargadas siguen visibles.';
+      if(estado.textContent!==mensaje) estado.textContent=mensaje;
+    } finally { consultando=false; }
+  }
+  imprimir.addEventListener('click',()=>{if(actual!==null) window.print();});
+  window.addEventListener('focus',cargarCocina);
+  window.addEventListener('online',cargarCocina);
+  cargarCocina();
+  setInterval(cargarCocina,5000);
+</script>
+</body>
+</html>

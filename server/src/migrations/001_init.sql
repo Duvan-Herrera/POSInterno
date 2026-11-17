@@ -352,3 +352,16 @@ INSERT INTO identidad_pedidos_offline (singleton) VALUES (TRUE) ON CONFLICT DO N
 -- Solo el servidor del POS, como dueño de las tablas, accede a estos datos.
 ALTER TABLE operaciones_pedido ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identidad_pedidos_offline ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.comandas_cocina (
+  id SERIAL PRIMARY KEY,
+  cuenta_id INTEGER NOT NULL REFERENCES public.cuentas(id),
+  nombre_cuenta TEXT,
+  mesas TEXT NOT NULL,
+  lineas JSONB NOT NULL,
+  creada_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE public.comandas_cocina ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.comandas_cocina FROM PUBLIC;
+ALTER TABLE public.items_cuenta ADD COLUMN IF NOT EXISTS comanda_cocina_id INTEGER REFERENCES public.comandas_cocina(id);
+CREATE INDEX IF NOT EXISTS comandas_cocina_creada_idx ON public.comandas_cocina(creada_en DESC, id DESC);

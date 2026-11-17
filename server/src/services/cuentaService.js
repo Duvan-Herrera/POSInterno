@@ -1,3 +1,4 @@
+const { vaACocina } = require('./comandasService');
 const { descontarBar, devolverBar } = require('./stockBar');
 const { db, transaccion } = require('../db');
 const { descontarInsumosPorPlato, devolverInsumosPorPlato } = require('./inventarioService');
@@ -113,9 +114,10 @@ async function obtenerCuenta(cuentaId) {
   ]);
 
   const items = await db.all(
-    `SELECT ic.*, p.nombre AS plato_nombre, s.nombre AS subcuenta_nombre
+    `SELECT ic.*, p.nombre AS plato_nombre, cat.nombre AS categoria_nombre, s.nombre AS subcuenta_nombre
      FROM items_cuenta ic
      JOIN platos p ON p.id = ic.plato_id
+     JOIN categorias cat ON cat.id = p.categoria_id
      LEFT JOIN subcuentas s ON s.id = ic.subcuenta_id
      WHERE ic.cuenta_id = $1
      ORDER BY ic.id`,
@@ -128,7 +130,7 @@ async function obtenerCuenta(cuentaId) {
     .filter((i) => i.estado === 'pendiente')
     .reduce((suma, i) => suma + i.precio_unitario * i.cantidad, 0);
 
-  return { ...cuenta, puntos, subcuentas, items, pagos, saldoPendiente };
+  return { ...cuenta, puntos, subcuentas, items: items.map(i => ({...i, va_a_cocina:vaACocina(i)})), pagos, saldoPendiente };
 }
 
 // Agrega un plato a la cuenta (o a la subcuenta de una persona), usando el precio
