@@ -71,9 +71,7 @@ router.post('/cuentas/:id/comandas', caja, async (req,res,next) => {
 });
 router.get('/cocina/comandas', caja, async (req,res,next) => {
   try {
-    res.json(await db.all(`SELECT id, cuenta_id, nombre_cuenta, mesas, lineas, creada_en
-      FROM comandas_cocina WHERE creada_en >= date_trunc('day',NOW() AT TIME ZONE 'America/Costa_Rica') AT TIME ZONE 'America/Costa_Rica'
-      ORDER BY creada_en DESC, id DESC LIMIT 150`));
+    res.json(await comandas.listarActivas(db));
   } catch(err) { next(err); }
 });
 router.get('/offline-contexto', caja, async (req, res, next) => {

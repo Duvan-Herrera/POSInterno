@@ -109,6 +109,7 @@
   }
   .control-comanda {display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--duvly-borde,#d9c49c);border-radius:12px;}
   .control-comanda .boton {min-height:44px;}
+  .control-comanda .acceso-cocina {display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center;}
   .detalle-cocina {margin:0;padding:7px 9px;border-inline-start:4px solid currentColor;overflow-wrap:anywhere;font-weight:750;}
   .estado-cocina {font-size:.8rem;font-weight:650;margin:4px 0 0;}
   #dialogo-detalle-cocina {width:min(440px,calc(100% - 28px));max-width:none;box-sizing:border-box;background:var(--duvly-superficie,#fff);color:var(--duvly-texto,#302018);padding:18px;border:1px solid var(--duvly-borde,#d9c49c);border-radius:14px;}
@@ -170,7 +171,7 @@
           <strong>Comanda de cocina</strong>
           <span id="comanda-pendientes" role="status"></span>
           <button id="enviar-comanda" class="boton" type="button" onclick="enviarComanda()" disabled>Enviar comanda</button>
-          <a href="/cocina.html">Ver comandas de cocina</a>
+          <a class="boton secundario acceso-cocina" href="/cocina.html"><span aria-hidden="true">▤</span> Ver comandas de cocina</a>
         </section>
 
         <div class="fila saldo-cuenta">

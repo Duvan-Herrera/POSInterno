@@ -58,4 +58,17 @@ async function enviarACocina(transaccion,id,filtro) {
     return comandas;
   });
 }
-module.exports={vaACocina,editarDetalle,enviarACocina};
+// La comanda original queda guardada. La cola muestra solo los ítems que
+// siguen pendientes de cobro y asociados a una cuenta abierta.
+async function listarActivas(db) {
+  return db.all(`SELECT cmd.id, cmd.cuenta_id, cmd.nombre_cuenta, cmd.mesas, cmd.creada_en,
+    jsonb_agg(jsonb_build_object('nombre',p.nombre,'variante',i.tamano,
+      'cantidad',i.cantidad,'detalle',i.notas) ORDER BY i.id) AS lineas
+    FROM comandas_cocina cmd
+    JOIN cuentas c ON c.id=cmd.cuenta_id AND c.estado='abierta'
+    JOIN items_cuenta i ON i.comanda_cocina_id=cmd.id AND i.cuenta_id=c.id AND i.estado='pendiente'
+    JOIN platos p ON p.id=i.plato_id
+    GROUP BY cmd.id, cmd.cuenta_id, cmd.nombre_cuenta, cmd.mesas, cmd.creada_en
+    ORDER BY cmd.creada_en DESC, cmd.id DESC`);
+}
+module.exports={vaACocina,editarDetalle,enviarACocina,listarActivas};
