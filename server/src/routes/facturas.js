@@ -1,5 +1,6 @@
 const express = require('express');
 const { db } = require('../db');
+const { restaurante } = require('../configRestaurante');
 const { anularFacturaCompleta } = require('../services/anulacionService');
 const router = express.Router();
 
@@ -70,6 +71,9 @@ router.get('/facturas/:numero', async (req, res) => {
 // Anulación total de una factura ya cobrada, autorizada por el usuario autenticado.
 // No borra el registro: lo marca como 'anulada' y deja todo en historial_anulaciones.
 router.post('/facturas/:numero/anular', async (req, res) => {
+  if (restaurante.permiteAnularFacturas === false) {
+    return res.status(403).json({ error: 'En este local no se permite anular facturas' });
+  }
   const { motivo, ya_se_preparo } = req.body || {};
   try {
     const resultado = await anularFacturaCompleta(req.params.numero, {

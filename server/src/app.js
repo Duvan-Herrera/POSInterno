@@ -25,7 +25,7 @@ app.use((req, res, next) => {
   next();
 });
 app.get('/config-restaurante.js', (req, res) => {
-  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario, soloAdministradores:restaurante.soloAdministradores === true })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
+  res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario, soloAdministradores:restaurante.soloAdministradores === true, permiteAnularFacturas:restaurante.permiteAnularFacturas !== false })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
 });
 app.get('/app.webmanifest', (req, res) => {
   const color = restaurante.color;
@@ -103,10 +103,11 @@ app.use('/api', (req, res, next) => {
     (path.startsWith('/facturas') && req.method !== 'GET')
   )) return res.status(403).json({ error: 'El dueño utiliza el panel de reportes, no la caja' });
   if (req.method === 'DELETE' && /^\/facturas\/[^/]+$/.test(path)) {
-    return res.status(405).json({ error: 'No se permite borrar facturas; utiliza la anulación auditada' });
+    return res.status(405).json({ error: restaurante.permiteAnularFacturas === false
+      ? 'En este local no se permite borrar ni anular facturas'
+      : 'No se permite borrar facturas; utiliza la anulación auditada' });
   }
-  // Consultar y anular facturas está permitido a los tres roles. El motivo
-  // obligatorio y la identidad se verifican dentro de la ruta de anulación.
+  // La ruta de anulación verifica la política del local, la identidad y el motivo.
   if (path.startsWith('/facturas')) return next();
   if (path.startsWith('/reportes') || path.startsWith('/configuracion-reportes') ||
       path.startsWith('/insumos') ||

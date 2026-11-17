@@ -79,7 +79,7 @@
         <button class="boton" onclick="window.print()">Imprimir</button>
         <button class="boton secundario" id="compartir-factura" type="button" onclick="compartirFactura()">Compartir factura</button>
         <p id="estado-compartir" role="status" style="width:100%;margin:0;font-size:13px"></p>
-        <button class="boton secundario accion-si-activa" onclick="abrirAnulacion()" style="border-color:#a32d2d; color:#a32d2d;">Anular factura por completo</button>
+        <button class="boton secundario accion-si-activa" onclick="abrirAnulacion()" style="display:none; border-color:#a32d2d; color:#a32d2d;">Anular factura por completo</button>
         <button class="boton secundario" onclick="cerrarRecibo()">Cerrar</button>
       </div>
     </div>
@@ -115,6 +115,7 @@
   <script src="/js/dialogos.js"></script>
   <script src="/js/factura-pdf.js"></script>
   <script>
+    const permiteAnularFacturas = () => window.DUVLY_RESTAURANTE?.permiteAnularFacturas === true;
     let facturaActual = null;
     let pdfFactura = null;
     let consultaFactura = 0;
@@ -292,7 +293,7 @@
         </div>`;
 
       document.querySelectorAll('.accion-si-activa').forEach((btn) => {
-        btn.style.display = f.estado === 'anulada' ? 'none' : '';
+        btn.style.display = permiteAnularFacturas() && f.estado === 'activa' ? '' : 'none';
       });
 
       document.getElementById('modal-recibo').style.display = 'flex';
@@ -306,6 +307,7 @@
     }
 
     function abrirAnulacion() {
+      if (!permiteAnularFacturas() || !facturaActual) return;
       document.getElementById('anular-preparado').checked = false;
       document.getElementById('anular-motivo').value = '';
       document.getElementById('anular-error').textContent = '';
@@ -317,6 +319,7 @@
     }
 
     async function confirmarAnulacion() {
+      if (!permiteAnularFacturas() || !facturaActual) return;
       const ya_se_preparo = document.getElementById('anular-preparado').checked;
       const motivo = document.getElementById('anular-motivo').value.trim();
       const errorEl = document.getElementById('anular-error');
