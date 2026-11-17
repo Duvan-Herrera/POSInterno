@@ -13,15 +13,37 @@
   .cat-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; cursor:pointer; font-size:14px; border:2px solid transparent; }
   .cat-item.activo { background:#4a3324; color:#fff; }
   .cat-emoji { font-size:18px; }
-  .layout-pedido .grid-platos {display:grid;grid-template-columns:minmax(0,1fr) !important;gap:12px;min-width:0;}
+  .layout-pedido .grid-platos {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%, 15rem),1fr)) !important;gap:12px;min-width:0;}
   .plato-descripcion {font-size:.85rem;margin:.25rem 0;overflow-wrap:anywhere;}
-  .plato-card { background:#fffaf0; border:2px solid #d9c49c; border-radius:10px; overflow:hidden; cursor:pointer; }
+  .plato-card { background:#fffaf0; border:2px solid #d9c49c; border-radius:10px; overflow:hidden; }
   .plato-img { height:80px; display:flex; align-items:center; justify-content:center; font-size:32px; background:#f1e2c2; }
   .plato-info { padding:10px; }
   .plato-nombre { font-size:13px; font-weight:600; margin-bottom:4px; line-height:1.3; }
   .plato-precio { font-size:13px; color:#c1522e; font-weight:700; }
-  .tamanos-mini { display:flex; gap:4px; margin-top:4px; }
-  .tamanos-mini button { flex:1; font-size:11px; padding:5px 2px; border:2px solid #d9c49c; border-radius:6px; background:#fff; cursor:pointer; }
+  .variantes-pedido {min-width:0;margin-top:14px;}
+  .variantes-pedido-titulo {margin:0 0 8px;font-size:.78rem;font-weight:700;}
+  .variantes-pedido-lista {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 9rem),1fr));gap:8px;}
+  .variantes-pedido .variante-pedido {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+    min-width:0;min-height:60px;padding:9px 10px;border:1px solid var(--duvly-acento,#79583f);
+    border-radius:11px;background:var(--duvly-fondo,#f7efe6);
+    background:color-mix(in srgb,var(--duvly-acento,#79583f) 10%,var(--duvly-superficie,#fff));
+    color:var(--duvly-texto,#392b22);font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;
+    box-shadow:0 2px 0 color-mix(in srgb,var(--duvly-acento,#79583f) 30%,transparent);
+  }
+  .variante-pedido-datos {display:grid;gap:4px;min-width:0;}
+  .variante-pedido-nombre {font-size:.875rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere;}
+  .variante-pedido-precio {font-size:.8125rem;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;}
+  .variante-pedido-sumar {
+    display:grid;place-items:center;width:1.6rem;height:1.6rem;
+    border-radius:50%;background:var(--duvly-texto,#392b22);color:var(--duvly-superficie,#fff);
+    font-size:1.15rem;font-weight:700;line-height:1;
+  }
+  @media (hover:hover) {
+    .variantes-pedido .variante-pedido:hover:not(:disabled) {background:color-mix(in srgb,var(--duvly-acento,#79583f) 19%,var(--duvly-superficie,#fff));}
+  }
+  .variantes-pedido .variante-pedido:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+  .variantes-pedido .variante-pedido:active:not(:disabled) {box-shadow:none;transform:translateY(1px);}
   .stepper-fila { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:8px; }
   .stepper-btn { width:26px; height:26px; border-radius:6px; border:2px solid #d9c49c; background:#fff; font-size:15px; font-weight:700; color:#4a3324; cursor:pointer; line-height:1; }
   .stepper-valor { font-size:14px; font-weight:700; min-width:18px; text-align:center; }
@@ -58,12 +80,10 @@
   .col-derecha {
     background:#fdf7ea;border:2px solid #e6dcc3;border-radius:12px;padding:14px;
   }
-  .plato-card,.plato-info,.cat-item,.tamanos-mini button {min-width:0;overflow-wrap:anywhere;}
+  .plato-card,.plato-info,.cat-item {min-width:0;overflow-wrap:anywhere;}
   .plato-info {display:flex;flex:1;flex-direction:column;}
   .plato-card {display:flex;flex-direction:column;}
   .plato-nombre {font-size:14px;}
-  .tamanos-mini {flex-wrap:wrap;}
-  .tamanos-mini button {flex:1 1 70px;min-height:44px;}
   .stepper-fila {gap:6px;flex-wrap:wrap;}
   .stepper-btn {width:44px;height:44px;}
   .boton-agregar-plato,.plato-card .boton-agregar-plato {min-height:44px;}
@@ -78,12 +98,6 @@
   html[data-tema] .col-derecha .boton.peligro:hover {background:#8a2424;}
   .metodo-campos,.metodo-bloque .fila-recibido,#modal-pago .modal > div:last-child {display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   .metodo-campos > *,.metodo-bloque input {max-width:100%;min-width:0;}
-  @media (min-width:390px) {
-    .layout-pedido .grid-platos {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
-  }
-  @media (min-width:680px) {
-    .layout-pedido .grid-platos {grid-template-columns:repeat(3,minmax(0,1fr)) !important;}
-  }
   @media (min-width:1100px) {
     .layout-principal {grid-template-columns:minmax(0,1fr) minmax(320px,28%);}
     .col-derecha {position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;}
@@ -490,13 +504,18 @@
                   <span class="stepper-valor" id="cant-${plato.id}">${cantidadesPorPlato[plato.id]}</span>
                   <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, 1)">+</button>
                 </div>
-                <div class="tamanos-mini">
-                  ${plato.precios
-                    .map(
-                      (precio) =>
-                        `<button data-agregar-item ${editandoPedido ? 'disabled' : ''} onclick="agregarConCantidad(${precio.id}, ${plato.id})">${rotulo(precio.tamano)}<br>₡${formatoMoneda(precio.precio)}</button>`
-                    )
-                    .join('')}
+                <div class="variantes-pedido" role="group" aria-labelledby="variantes-${plato.id}">
+                  <p class="variantes-pedido-titulo" id="variantes-${plato.id}">Elegí una opción para agregar</p>
+                  <div class="variantes-pedido-lista">
+                    ${plato.precios.map(precio => `
+                      <button type="button" class="variante-pedido" data-agregar-item ${editandoPedido ? 'disabled' : ''} onclick="agregarConCantidad(${precio.id}, ${plato.id})">
+                        <span class="variante-pedido-datos">
+                          <span class="variante-pedido-nombre">${escapar(rotulo(precio.tamano))}</span>
+                          <span class="variante-pedido-precio">₡${formatoMoneda(precio.precio)}</span>
+                        </span>
+                        <span class="variante-pedido-sumar" aria-hidden="true">+</span>
+                      </button>`).join('')}
+                  </div>
                 </div>
               </div>
             </div>`;
