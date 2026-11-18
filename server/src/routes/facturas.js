@@ -1,4 +1,4 @@
-const nombreSeleccionado = require('../services/nombresProductos')?.nombreSeleccionado || ((nombre, variante) => variante ? `${nombre} (${variante})` : nombre);
+const { nombreSeleccionado } = require('../services/nombresProductos');
 const express = require('express');
 const { db } = require('../db');
 const { restaurante } = require('../configRestaurante');
@@ -67,7 +67,9 @@ router.get('/facturas/:numero', async (req, res) => {
     [pago.id]
   );
 
-  res.json({ ...pago, metodos, items: items.map(item => ({...item, plato_nombre:nombreSeleccionado(item.plato_nombre,item.tamano,item.categoria_nombre), tamano:null})) });
+  res.json({ ...pago, metodos, items: items.map(item => ({...item,
+    plato_nombre:nombreSeleccionado(item.plato_nombre, item.tamano, item.categoria_nombre), tamano:null,
+  })) });
 });
 
 // Anulación total de una factura ya cobrada, autorizada por el usuario autenticado.

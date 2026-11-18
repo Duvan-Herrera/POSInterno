@@ -1,6 +1,6 @@
-const CACHE = 'duvly-contingencia-v10';
+const CACHE = 'duvly-contingencia-v11';
 const ARCHIVOS = ['/contingencia.html', '/cuenta-offline-shell', '/js/contingencia-db.js',
-  '/js/contingencia.js', '/js/pwa.js', '/js/rotulos.js', '/config-restaurante.js',
+  '/js/contingencia.js', '/js/pwa.js', '/js/rotulos.js', '/js/nombres-productos.js', '/config-restaurante.js',
   '/js/tema.js', '/js/api.js', '/js/nav.js', '/js/dialogos.js', '/css/estilo.css'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));

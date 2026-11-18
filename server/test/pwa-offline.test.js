@@ -187,7 +187,7 @@ test('la cuenta normal se prepara sola, se recupera sin red y agrega a la cola d
     renderizarChips=()=>{};
     renderizarPlatos=()=>{};
     ({cargar,agregarConCantidad,estado:()=>usandoCopia});
-  `, {URLSearchParams, setInterval(){}, setTimeout(){}, clearTimeout(){},
+  `, {URLSearchParams, nombreSeleccionado:require('../public/js/nombres-productos').nombreSeleccionado, setInterval(){}, setTimeout(){}, clearTimeout(){},
     window:{location:{search:'?id=9'}, DuvlyContingencia:d, addEventListener(){}},
     document:{getElementById:id=>nodos[id]??=nodo(), querySelectorAll:()=>[], createElement:nodo},
     apiGet:async ruta => {

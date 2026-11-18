@@ -17,6 +17,7 @@ test('las dos sodas bloquean la anulación en la API sin tocar facturas; los otr
     const module = {exports:{}};
     let anulaciones=0;
     const modulos = new Map([
+      ['../services/nombresProductos',require('../src/services/nombresProductos')],
       ['express',{Router:()=>router}], ['../db',{}], ['../configRestaurante',{restaurante}],
       ['../services/anulacionService',{anularFacturaCompleta:async () => { anulaciones++; return {ok:true}; }}],
     ]);
