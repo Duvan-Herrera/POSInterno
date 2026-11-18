@@ -108,7 +108,7 @@
         <div class="fila" style="cursor:pointer;" onclick="verInforme(${i})">
           <div>
             <div><strong>${textoRecibo(r.asunto)}</strong></div>
-            <div style="font-size:12px; color:#7a6650;">${fechaALegible(r.fecha)} · ${textoRecibo(r.destinatarios)}</div>
+            <div style="font-size:12px; color:#7a6650;">${textoRecibo(fechaALegible(r.fecha))} · ${textoRecibo(r.destinatarios)}</div>
           </div>
           <div style="font-size:12px; color:${r.exito ? '#3b6d11' : '#a3391d'};">
             ${textoRecibo(r.exito ? 'Enviado' : 'Falló: ' + (r.error || ''))}

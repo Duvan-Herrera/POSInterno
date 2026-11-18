@@ -1,3 +1,4 @@
+const { rutaParaPermisos } = require('./seguridad');
 const { restaurante } = require('../configRestaurante');
 const { buscarSesion } = require('../services/authService');
 
@@ -26,19 +27,21 @@ function permitir(...roles) {
 }
 
 function protegerPaginas(req, res, next) {
-  if (req.path === '/' || req.path.endsWith('.html')) {
-    if (req.path === '/login.html') return next();
+  const ruta = rutaParaPermisos(req.path);
+  if (ruta === null) return res.sendStatus(400);
+  if (ruta === '/' || ruta.endsWith('.html')) {
+    if (ruta === '/login.html') return next();
     return buscarSesion(cookies(req)).then((usuario) => {
       if (!usuario) return res.redirect('/login.html');
-      if (usuario.password_temporal && req.path !== '/mi-cuenta.html') return res.redirect('/mi-cuenta.html');
-      if (usuario.rol === 'dueno' && ['/', '/index.html', '/cuenta.html', '/cuentas-abiertas.html', '/cocina.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(req.path)) {
+      if (usuario.password_temporal && ruta !== '/mi-cuenta.html') return res.redirect('/mi-cuenta.html');
+      if (usuario.rol === 'dueno' && ['/', '/index.html', '/cuenta.html', '/cuentas-abiertas.html', '/cocina.html', '/facturas.html', '/reportes.html', '/inventario.html', '/informe-inventario.html'].includes(ruta)) {
         return res.redirect('/restaurantes.html');
       }
-      if (usuario.rol !== 'dueno' && ['/restaurantes.html', '/reporte-dueno.html'].includes(req.path)) {
+      if (usuario.rol !== 'dueno' && ['/restaurantes.html', '/reporte-dueno.html'].includes(ruta)) {
         return res.status(403).send('Solo el dueño puede acceder a esta pantalla');
       }
-      if (restaurante.soloAdministradores && usuario.rol !== 'dueno' && req.path === '/usuarios.html') return res.redirect('/');
-      if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(req.path)) {
+      if (restaurante.soloAdministradores && usuario.rol !== 'dueno' && ruta === '/usuarios.html') return res.redirect('/');
+      if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(ruta)) {
         return res.status(403).send('Sin permisos para esta pantalla');
       }
       req.usuario = usuario;

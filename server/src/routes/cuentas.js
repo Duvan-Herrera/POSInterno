@@ -104,9 +104,13 @@ router.post('/cuentas/:id/pedidos-offline', caja, async (req, res, next) => {
 });
 
 router.post('/cuentas/:id/items', async (req, res) => {
-  const { precio_plato_id, cantidad, notas, subcuenta_id } = req.body;
-  if (!precio_plato_id || !cantidad) {
-    return res.status(400).json({ error: 'precio_plato_id y cantidad son obligatorios' });
+  const { precio_plato_id, cantidad, notas, subcuenta_id } = req.body || {};
+  const id = Number(req.params.id);
+  if (!idPositivo(id) || !idPositivo(precio_plato_id) ||
+      !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000 ||
+      (subcuenta_id != null && !idPositivo(subcuenta_id)) ||
+      (notas != null && (typeof notas !== 'string' || notas.length > 200))) {
+    return res.status(400).json({ error: 'Cuenta, producto, cantidad o detalle inválido' });
   }
   try {
     await cuentaService.agregarItem(

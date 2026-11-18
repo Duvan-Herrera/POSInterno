@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const { rutaParaPermisos, vigilarSeguridad } = require('./middleware/seguridad');
 const { autenticar, permitir, protegerPaginas, protegerOrigen } = require('./middleware/auth');
 const { restaurante, codigoRestaurante, locales, sinInventario } = require('./configRestaurante');
 
@@ -9,7 +10,6 @@ const { reporteVentasRango } = require('./services/reporteVentasService');
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '32kb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
@@ -24,6 +24,13 @@ app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   next();
 });
+app.use('/api', (req,res,next) => {
+  if (rutaParaPermisos(req.path) === null) return res.status(400).json({error:'Ruta inválida'});
+  next();
+});
+app.use(vigilarSeguridad());
+app.use('/api', protegerOrigen);
+app.use(express.json({ limit: '32kb' }));
 app.get('/config-restaurante.js', (req, res) => {
   res.type('application/javascript').send(`window.DUVLY_RESTAURANTE = ${JSON.stringify({ nombre:restaurante.nombre, tema:restaurante.tema, inventario:restaurante.inventario, soloAdministradores:restaurante.soloAdministradores === true, permiteAnularFacturas:restaurante.permiteAnularFacturas !== false })};\nwindow.DUVLY_MODO_DESARROLLO = ${process.env.NODE_ENV === 'development'};\nwindow.DUVLY_VISTA_PREVIA_HABILITADA = ${process.env.NODE_ENV === 'development' || process.env.DUVLY_DEMO_PREVIEW === 'true'};`);
 });
@@ -45,7 +52,6 @@ app.get('/logo-reporte.png', (req, res) => {
 app.get('/app-icon.png', (req, res) => {
   res.sendFile(path.join(__dirname, '../public/icons', codigoRestaurante + '-192.png'));
 });
-app.use('/api', protegerOrigen);
 app.use('/api', require('./routes/auth'));
 // Consulta entre servidores. No acepta la sesión del navegador como autorización.
 app.get('/api/interno/reportes/ventas-rango', async (req,res) => {
@@ -94,7 +100,7 @@ app.get('/api/cuentas-abiertas', permitir('administrador', 'mesero'), async (req
 });
 
 app.use('/api', (req, res, next) => {
-  const path = req.path;
+  const path = rutaParaPermisos(req.path);
   const admin = () => permitir('administrador', 'dueno')(req, res, next);
   // El dueño consulta reportes y administra usuarios, pero no opera la caja.
   if (req.usuario.rol === 'dueno' && (
@@ -122,7 +128,7 @@ app.use('/api', (req, res, next) => {
 
 if (!restaurante.inventario) {
   app.use('/api', (req, res, next) => {
-    if (sinInventario(req.path) || (req.method === 'POST' && /^\/puntos\/?$/i.test(req.path))) {
+    if (sinInventario(rutaParaPermisos(req.path)) || (req.method === 'POST' && rutaParaPermisos(req.path) === '/puntos')) {
       return res.status(404).json({error:'Función no disponible en este local'});
     }
     next();
@@ -150,9 +156,11 @@ if (!restaurante.inventario) {
 }
 app.use(protegerPaginas);
 app.get('/restaurantes.html', (req,res) => res.sendFile(path.join(__dirname,'..','public','reporte-dueno.html')));
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.static(path.join(__dirname, '..', 'public'), {dotfiles:'deny', redirect:false}));
 
 app.use((err, req, res, next) => {
+  if (!res.headersSent && err?.type === 'entity.too.large') return res.status(413).json({error:'La solicitud es demasiado grande'});
+  if (!res.headersSent && err?.type === 'entity.parse.failed') return res.status(400).json({error:'La solicitud no contiene JSON válido'});
   console.error('Error de servidor:', /^[A-Z0-9_]{1,40}$/.test(err?.code || '') ? err.code : 'INTERNO');
   if (res.headersSent) return next(err);
   res.status(500).json({ error: 'Error interno del servidor' });

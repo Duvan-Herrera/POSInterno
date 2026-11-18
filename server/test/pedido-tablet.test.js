@@ -16,7 +16,7 @@ function pantalla(apiPost){
   const doc={getElementById:id=>nodos[id]??=( {dataset:{}} ),querySelectorAll:sel=>sel.includes('data-agregar-item')?controles:[]};
   const html=readFileSync(require.resolve('../public/cuenta.html'),'utf8');
   const js=html.match(/<script>([\s\S]*?)<\/script>/)[1].replace(/    cargar\(\);\s*$/, '');
-  const ctx={window:{location:{search:'?id=9'},addEventListener(){}},URLSearchParams,document:doc,apiPost,
+  const ctx={window:{location:{search:'?id=9'},addEventListener(){}},URLSearchParams,document:doc,apiPost,nombreSeleccionado:require('../public/js/nombres-productos').nombreSeleccionado,
     clearTimeout(){},setTimeout(){},formatoMoneda:String};
   const ui=runInNewContext(js+`
     cuentaActual={subcuentas:[]};

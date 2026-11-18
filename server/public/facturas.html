@@ -271,7 +271,7 @@
         <div class="recibo">
           <p class="centrado" style="font-size:11px; font-weight:700; color:#a32d2d; margin:0 0 4px;">*** DOCUMENTO INTERNO DE CONTROL ***</p>
           <p class="centrado" style="font-size:11px; font-weight:700; color:#a32d2d; margin:0 0 10px;">*** NO VÁLIDO COMO FACTURA ELECTRÓNICA ***</p>
-          <h2>${window.DUVLY_RESTAURANTE?.nombre || 'Rancho del Marisco'}</h2>
+          <h2>${textoRecibo(window.DUVLY_RESTAURANTE?.nombre || 'Rancho del Marisco')}</h2>
           <p class="centrado">Bar y restaurante</p>
           ${f.estado === 'anulada' ? '<p class="centrado" style="color:#a32d2d; font-weight:700;">*** ORDEN ANULADA ***</p>' : ''}
           <hr>

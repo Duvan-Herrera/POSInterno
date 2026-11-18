@@ -34,19 +34,23 @@ router.get('/platos', async (req, res) => {
   res.json(platosConPrecios);
 });
 
-router.post('/platos', async (req, res) => {
-  const { categoria_id, nombre, descripcion, precios } = req.body;
-  if (!categoria_id || !nombre || !Array.isArray(precios) || precios.length === 0) {
-    return res
-      .status(400)
-      .json({ error: 'categoria_id, nombre y precios (arreglo) son obligatorios' });
+router.post('/platos', permitir('administrador', 'dueno'), async (req, res) => {
+  const { categoria_id, nombre, descripcion, precios } = req.body || {};
+  if (!Number.isSafeInteger(categoria_id) || categoria_id < 1 || categoria_id > 2147483647 ||
+      typeof nombre !== 'string' || !nombre.trim() || nombre.length > 140 ||
+      (descripcion != null && (typeof descripcion !== 'string' || descripcion.length > 300)) ||
+      !Array.isArray(precios) || !precios.length || precios.length > 50 ||
+      precios.some(p => !p || typeof p.precio !== 'number' || !Number.isFinite(p.precio) ||
+        p.precio < 0 || !Number.isFinite(Math.fround(p.precio)) ||
+        (p.tamano != null && (typeof p.tamano !== 'string' || p.tamano.length > 100)))) {
+    return res.status(400).json({ error: 'Categoría, nombre, descripción o precios inválidos' });
   }
 
   const id = await transaccion(async (tx) => {
     const platoId = (
       await tx.run(
         'INSERT INTO platos (categoria_id, nombre, descripcion) VALUES ($1,$2,$3) RETURNING id',
-        [categoria_id, nombre, descripcion || null]
+        [categoria_id, nombre.trim(), descripcion?.trim() || null]
       )
     ).lastInsertRowid;
 

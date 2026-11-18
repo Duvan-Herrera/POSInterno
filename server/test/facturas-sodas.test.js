@@ -33,10 +33,10 @@ test('las dos sodas bloquean la anulación en la API sin tocar facturas; los otr
 
 test('borrar sigue bloqueado y se pueden consultar facturas en los cinco locales', () => {
   const codigo = leer('src/app.js');
-  const middleware = codigo.match(/app\.use\('\/api', \(req, res, next\) => \{\s+const path = req\.path;[\s\S]*?\n\}\);/)[0];
+  const middleware = codigo.match(/app\.use\('\/api', \(req, res, next\) => \{\s+const path = rutaParaPermisos\(req\.path\);[\s\S]*?\n\}\);/)[0];
   for (const restaurante of locales) {
     let permiso;
-    vm.runInNewContext(middleware,{restaurante,app:{use:(ruta,fn)=>{permiso=fn;}}});
+    vm.runInNewContext(middleware,{restaurante,rutaParaPermisos:require('../src/middleware/seguridad').rutaParaPermisos,app:{use:(ruta,fn)=>{permiso=fn;}}});
     const atender = method => {
       const res=respuesta();
       permiso({path:'/facturas/INT-001',method,usuario:{rol:'administrador'}},res,()=>{res.siguiente=true;});

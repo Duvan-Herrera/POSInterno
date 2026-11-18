@@ -6,7 +6,7 @@ const leer = p => readFileSync(new URL('../' + p, 'file://' + __filename), 'utf8
 
 test('la pantalla admite mesero y administrador y redirige al dueño', async () => {
   for (const rol of ['mesero', 'administrador', 'dueno']) {
-    const contexto = {module:{exports:{}}, require:()=>({buscarSesion:async()=>({rol})})};
+    const contexto = {module:{exports:{}}, require:nombre=>nombre==='./seguridad' ? require('../src/middleware/seguridad') : { buscarSesion:async()=>({rol}), restaurante:{} }};
     runInNewContext(leer('src/middleware/auth.js'), contexto);
     const {protegerPaginas, permitir} = contexto.module.exports;
     let pasa = false, destino;
