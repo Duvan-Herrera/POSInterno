@@ -493,6 +493,17 @@
       return `<div class="plato-img"><span>${emoji}</span></div>`;
     }
 
+    function nombreProductoSeleccionado(nombre, variante, categoria) {
+      const base=String(nombre || '').trim();
+      const opcion=String(variante || '').trim();
+      const esCasado=String(categoria || '').toLowerCase()==='casados' || /^casado\b/i.test(base);
+      if (!esCasado) return opcion && opcion.toLowerCase()!=='único' ? `${base} (${opcion})` : base;
+      if (/^casado\s*\+\s*fresco natural$/i.test(base) && opcion) return `Casado de ${opcion} + fresco natural`;
+      if (/^casado con giba o lengua \+ fresco$/i.test(base) && opcion) return `Casado de ${opcion} + fresco`;
+      if (/^casado\b/i.test(base)) return opcion && opcion.toLowerCase()!=='único' ? `${base} (${opcion})` : base;
+      return `Casado de ${base}` + (opcion && opcion.toLowerCase()!=='único' ? ` (${opcion})` : '');
+    }
+
     function renderizarPlatos() {
       const contenedor = document.getElementById('grid-platos');
       const busqueda = normalizarBusquedaMenu(document.getElementById('buscar-plato').value);
@@ -511,7 +522,7 @@
               <div class="plato-card">
                 ${iconoPlato(plato)}
                 <div class="plato-info">
-                  <div class="plato-nombre">${escapar(rotulo(plato.nombre))}</div>
+                  <div class="plato-nombre">${escapar(rotulo(nombreProductoSeleccionado(plato.nombre, null, plato.categoria_nombre)))}</div>
                   ${descripcion}
                   <div class="plato-precio">₡${formatoMoneda(precio.precio)}</div>
                   <div class="stepper-fila">
@@ -527,7 +538,7 @@
             <div class="plato-card">
               ${iconoPlato(plato)}
               <div class="plato-info">
-                <div class="plato-nombre">${escapar(rotulo(plato.nombre))}</div>
+                <div class="plato-nombre">${escapar(rotulo(nombreProductoSeleccionado(plato.nombre, null, plato.categoria_nombre)))}</div>
                   ${descripcion}
                 <div class="stepper-fila">
                   <button class="stepper-btn" onclick="cambiarCantidad(${plato.id}, -1)">−</button>
@@ -540,7 +551,7 @@
                     ${plato.precios.map(precio => `
                       <button type="button" class="variante-pedido" data-agregar-item ${editandoPedido ? 'disabled' : ''} onclick="agregarConCantidad(${precio.id}, ${plato.id})">
                         <span class="variante-pedido-datos">
-                          <span class="variante-pedido-nombre">${escapar(rotulo(precio.tamano))}</span>
+                          <span class="variante-pedido-nombre">${escapar(rotulo(nombreProductoSeleccionado(plato.nombre, precio.tamano, plato.categoria_nombre)))}</span>
                           <span class="variante-pedido-precio">₡${formatoMoneda(precio.precio)}</span>
                         </span>
                         <span class="variante-pedido-sumar" aria-hidden="true">+</span>
@@ -570,7 +581,7 @@
       if (!precio) return;
       const personaId = typeof filtroPersona === 'number' ? filtroPersona : null;
       const destino = cuentaActual.subcuentas.find(p => p.id === personaId)?.nombre || 'General';
-      const nombre = precio.tamano === 'único' ? plato.nombre : `${plato.nombre} (${precio.tamano})`;
+      const nombre = nombreProductoSeleccionado(plato.nombre, precio.tamano, plato.categoria_nombre);
       bloquearEdicionPedido(true);
       avisoPedido(`Agregando ${cantidad} × ${nombre}…`, 'pendiente');
       try {
@@ -605,7 +616,7 @@
     }
 
     function nombreItem(item) {
-      return item.tamano ? `${item.plato_nombre} (${item.tamano})` : item.plato_nombre;
+      return nombreProductoSeleccionado(item.plato_nombre, item.tamano, item.categoria_nombre);
     }
 
     function pendientesCocina() {

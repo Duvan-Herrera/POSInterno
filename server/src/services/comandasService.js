@@ -1,3 +1,4 @@
+const { nombreSeleccionado } = require('./nombresProductos');
 const sinCocina = /\b(bebidas?|frescos?|refrescos?|gaseosas?|tragos?|licores?|cervezas?|cocteles?|vinos?|tequilas?|vodkas?|whisk(?:y|ies|ys)|ron(?:es)?|antioquenos?|jugos?|batidos?|cafes?|aguas?)\b/;
 function vaACocina(item) {
   const categoria = String(item.categoria_nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -48,7 +49,7 @@ async function enviarACocina(transaccion,id,filtro) {
     const mesas=puntos.map(p=>p.etiqueta).join(' + ') || 'Cuenta '+id;
     const comandas=[];
     for (const grupo of grupos.values()) {
-      const lineas=grupo.map(i=>({nombre:i.plato_nombre, variante:i.tamano, cantidad:i.cantidad, detalle:i.notas}));
+      const lineas=grupo.map(i=>({nombre:nombreSeleccionado(i.plato_nombre,i.tamano,i.categoria_nombre), variante:null, cantidad:i.cantidad, detalle:i.notas}));
       const ticket=await tx.get(`INSERT INTO comandas_cocina (cuenta_id,nombre_cuenta,mesas,lineas)
         VALUES ($1,$2,$3,$4::jsonb) RETURNING id`,[id,grupo[0].subcuenta_nombre || null,mesas,JSON.stringify(lineas)]);
       await tx.run('UPDATE items_cuenta SET comanda_cocina_id=$1 WHERE cuenta_id=$2 AND id=ANY($3::int[])',
@@ -61,14 +62,16 @@ async function enviarACocina(transaccion,id,filtro) {
 // La comanda original queda guardada. La cola muestra solo los ítems que
 // siguen pendientes de cobro y asociados a una cuenta abierta.
 async function listarActivas(db) {
-  return db.all(`SELECT cmd.id, cmd.cuenta_id, cmd.nombre_cuenta, cmd.mesas, cmd.creada_en,
-    jsonb_agg(jsonb_build_object('nombre',p.nombre,'variante',i.tamano,
+  const comandas=await db.all(`SELECT cmd.id, cmd.cuenta_id, cmd.nombre_cuenta, cmd.mesas, cmd.creada_en,
+    jsonb_agg(jsonb_build_object('nombre',p.nombre,'variante',i.tamano,'categoria',cat.nombre,
       'cantidad',i.cantidad,'detalle',i.notas) ORDER BY i.id) AS lineas
     FROM comandas_cocina cmd
     JOIN cuentas c ON c.id=cmd.cuenta_id AND c.estado='abierta'
     JOIN items_cuenta i ON i.comanda_cocina_id=cmd.id AND i.cuenta_id=c.id AND i.estado='pendiente'
     JOIN platos p ON p.id=i.plato_id
+    JOIN categorias cat ON cat.id=p.categoria_id
     GROUP BY cmd.id, cmd.cuenta_id, cmd.nombre_cuenta, cmd.mesas, cmd.creada_en
     ORDER BY cmd.creada_en DESC, cmd.id DESC`);
+  return comandas.map(comanda => ({...comanda, lineas: comanda.lineas.map(linea => ({...linea, nombre:nombreSeleccionado(linea.nombre,linea.variante,linea.categoria), variante:null}))}));
 }
 module.exports={vaACocina,editarDetalle,enviarACocina,listarActivas};
