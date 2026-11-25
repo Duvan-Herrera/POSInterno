@@ -5,7 +5,10 @@ const { restaurante } = require('../configRestaurante');
 
 const scrypt = promisify(crypto.scrypt);
 const SESSION_MS = 12 * 60 * 60 * 1000;
-const REMEMBER_SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+// Sesión persistente renovable: navegadores limitan la duración de cookies.
+// 400 días es un máximo práctico; se renueva durante el uso del POS.
+const REMEMBER_SESSION_MS = 400 * 24 * 60 * 60 * 1000;
+const RENOVAR_SI_FALTAN_MS = 60 * 24 * 60 * 60 * 1000;
 const HASH_LEN = 64;
 const SCRYPT_V2 = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
 const ROLES = ['mesero', 'administrador', 'dueno'];
@@ -39,18 +42,30 @@ function tokenHash(token) {
 async function crearSesion(usuarioId, recordar = false) {
   const token = crypto.randomBytes(32).toString('hex');
   const duracion = recordar ? REMEMBER_SESSION_MS : SESSION_MS;
-  await db.run('INSERT INTO sesiones (token_hash, usuario_id, vence_en) VALUES ($1,$2,$3)', [
-    tokenHash(token), usuarioId, new Date(Date.now() + duracion),
+  await db.run('INSERT INTO sesiones (token_hash, usuario_id, vence_en, persistente) VALUES ($1,$2,$3,$4)', [
+    tokenHash(token), usuarioId, new Date(Date.now() + duracion), Boolean(recordar),
   ]);
   return token;
 }
 
 async function buscarSesion(token) {
   if (!/^[a-f0-9]{64}$/.test(token || '')) return null;
-  const usuario = await db.get(`SELECT u.id, u.nombre, u.email, u.rol, u.password_temporal
+  const huella = tokenHash(token);
+  const usuario = await db.get(`SELECT u.id, u.nombre, u.email, u.rol, u.password_temporal,
+      s.persistente AS _sesion_persistente, s.vence_en AS _sesion_vence_en
     FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
-    WHERE s.token_hash = $1 AND s.vence_en > NOW() AND u.activo = TRUE AND u.eliminado = FALSE`, [tokenHash(token)]);
-  return restaurante.soloAdministradores && usuario?.rol === 'mesero' ? null : usuario;
+    WHERE s.token_hash = $1 AND s.vence_en > NOW() AND u.activo = TRUE AND u.eliminado = FALSE`, [huella]);
+  if (restaurante.soloAdministradores && usuario?.rol === 'mesero') return null;
+  if (!usuario) return null;
+  if (usuario._sesion_persistente && new Date(usuario._sesion_vence_en).getTime() - Date.now() < RENOVAR_SI_FALTAN_MS) {
+    // Solo actualiza la fila de esta sesión; un cambio de contraseña o logout la revocan.
+    const actualizada = await db.run(`UPDATE sesiones SET vence_en=$1
+      WHERE token_hash=$2 AND persistente=TRUE AND vence_en>NOW()`,
+      [new Date(Date.now() + REMEMBER_SESSION_MS), huella]);
+    if (!actualizada.rowCount) return null;
+  }
+  delete usuario._sesion_vence_en;
+  return usuario;
 }
 
 async function revocarSesion(token) {

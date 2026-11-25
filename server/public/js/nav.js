@@ -1,6 +1,76 @@
+// Navegación lateral compartida por los cinco locales.
+// Los permisos reales siguen aplicándose en el servidor y el filtrado por rol continúa debajo.
+let duvlyCerrarMenu = () => {};
 function alternarMenu() {
-  document.querySelector('.nav').classList.toggle('menu-abierto');
+  const nav = document.querySelector('.barra-superior .nav');
+  if (!nav) return;
+  const mostrar = !nav.classList.contains('menu-abierto');
+  nav.classList.toggle('menu-abierto', mostrar);
+  nav.setAttribute('aria-hidden', String(!mostrar));
+  const boton = document.querySelector('.barra-superior .menu-toggle');
+  boton?.setAttribute('aria-expanded', String(mostrar));
+  boton?.setAttribute('aria-label', mostrar ? 'Cerrar menú' : 'Abrir menú');
+  document.getElementById('duvly-fondo-menu')?.classList.toggle('visible', mostrar);
+  document.body.classList.toggle('duvly-menu-visible', mostrar);
+  if (mostrar) nav.querySelector('.duvly-cerrar-menu')?.focus();
+  else boton?.focus();
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const barra = document.querySelector('.barra-superior');
+  const nav = barra?.querySelector('.nav');
+  if (!nav) return;
+  nav.id = 'duvly-menu-lateral';
+  nav.classList.add('duvly-menu-derecho');
+  nav.setAttribute('aria-label', 'Navegación principal');
+  nav.setAttribute('aria-hidden', 'true');
+  const boton = barra.querySelector('.menu-toggle') || document.createElement('button');
+  boton.type = 'button';
+  boton.classList.add('menu-toggle');
+  boton.textContent = '☰';
+  boton.removeAttribute('onclick');
+  boton.setAttribute('aria-controls', nav.id);
+  boton.setAttribute('aria-expanded', 'false');
+  boton.setAttribute('aria-label', 'Abrir menú');
+  if (!boton.parentNode) nav.before(boton);
+  boton.addEventListener('click', alternarMenu);
+  const cabecera = document.createElement('div');
+  cabecera.className = 'duvly-menu-cabecera';
+  const titulo = document.createElement('strong');
+  titulo.textContent = 'Menú principal';
+  const cerrar = document.createElement('button');
+  cerrar.type = 'button';
+  cerrar.className = 'duvly-cerrar-menu';
+  cerrar.textContent = '×';
+  cerrar.setAttribute('aria-label', 'Cerrar menú');
+  cerrar.addEventListener('click', () => { if (nav.classList.contains('menu-abierto')) alternarMenu(); });
+  cabecera.append(titulo, cerrar);
+  nav.prepend(cabecera);
+  const fondo = document.createElement('button');
+  fondo.type = 'button';
+  fondo.id = 'duvly-fondo-menu';
+  fondo.setAttribute('aria-label', 'Cerrar menú de navegación');
+  fondo.tabIndex = -1;
+  fondo.addEventListener('click', () => { if (nav.classList.contains('menu-abierto')) alternarMenu(); });
+  document.body.appendChild(fondo);
+  document.addEventListener('keydown', (event) => {
+    if (!nav.classList.contains('menu-abierto')) return;
+    if (event.key === 'Escape') { event.preventDefault(); alternarMenu(); return; }
+    if (event.key !== 'Tab') return;
+    const focos = Array.from(nav.querySelectorAll('a[href], button:not([disabled])'));
+    if (!focos.length) return;
+    const primero = focos[0], ultimo = focos[focos.length - 1];
+    if (event.shiftKey && document.activeElement === primero) { event.preventDefault(); ultimo.focus(); }
+    else if (!event.shiftKey && document.activeElement === ultimo) { event.preventDefault(); primero.focus(); }
+  });
+  nav.addEventListener('click', (e) => {
+    if (e.target.closest('a[href]')) {
+      nav.classList.remove('menu-abierto');
+      document.body.classList.remove('duvly-menu-visible');
+      fondo.classList.remove('visible');
+    }
+  });
+});
 
 fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
   if (!user) return;
@@ -84,9 +154,14 @@ fetch('/api/auth/me').then((r) => r.ok ? r.json() : null).then((user) => {
           return;
         }
       }
-      await fetch('/api/auth/logout', { method: 'POST' });
-      localStorage.removeItem('duvly_ultimo_rol');
-      location.replace('/login.html');
+      try {
+        const respuesta = await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        if (!respuesta.ok) throw new Error('El servidor no pudo cerrar la sesión.');
+        localStorage.removeItem('duvly_ultimo_rol');
+        location.replace('/login.html');
+      } catch {
+        alert('No se pudo cerrar la sesión en el servidor. Revisá la conexión y volvé a intentarlo.');
+      }
     });
     nav.appendChild(button);
   }

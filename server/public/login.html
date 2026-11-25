@@ -60,10 +60,10 @@
       <label class="campo" for="password">Contraseña</label>
       <div class="login-clave"><input id="password" name="password" type="password" autocomplete="current-password" required><button id="ver-password" type="button" aria-pressed="false">Ver</button></div>
       <label class="recordar">
-        <input id="recordar" type="checkbox"> <span>Mantener mi sesión iniciada (30 días)</span>
+        <input id="recordar" type="checkbox"> <span>Permanecer conectado en esta tablet</span>
       </label>
       <label class="recordar-correo"><input id="recordar-correo" type="checkbox"> Recordar mi correo en este dispositivo</label>
-      <p class="ayuda">Para guardar la <strong>contraseña</strong>, aceptá la opción «Guardar» del gestor de contraseñas de tu navegador cuando aparezca. Duvly no almacena tu contraseña en el navegador.</p>
+      <p class="ayuda">Para guardar o ver tu contraseña, utilizá el gestor de contraseñas de Chrome o Android. Duvly no guarda contraseñas legibles. La sesión se renueva cuando usás la tablet; por seguridad puede caducar tras un periodo muy largo sin uso o si el administrador revoca el acceso.</p>
       <p id="error" role="alert"></p>
       <button type="submit">Iniciar sesión →</button>
     </form>
@@ -77,6 +77,13 @@
       document.querySelector('#ver-password').textContent = visible ? 'Ocultar' : 'Ver';
       document.querySelector('#ver-password').setAttribute('aria-pressed', String(visible));
     });
+    // Si la sesión está activa, ir a su pantalla sin exigir la contraseña de nuevo.
+    fetch('/api/auth/me', { credentials: 'same-origin' })
+      .then(async (res) => res.ok ? res.json() : null)
+      .then((usuario) => {
+        if (!usuario) return;
+        location.replace(usuario.password_temporal ? '/mi-cuenta.html' : usuario.rol === 'dueno' ? '/restaurantes.html' : '/');
+      }).catch(() => {});
     const correoGuardado = localStorage.getItem('duvly_correo_recordado');
     if (correoGuardado) { document.querySelector('#email').value = correoGuardado; document.querySelector('#recordar-correo').checked = true; }
     document.querySelector('#login').addEventListener('submit', async (event) => {

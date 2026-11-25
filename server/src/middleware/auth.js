@@ -1,6 +1,15 @@
 const { rutaParaPermisos } = require('./seguridad');
 const { restaurante } = require('../configRestaurante');
-const { buscarSesion } = require('../services/authService');
+const { buscarSesion, REMEMBER_SESSION_MS } = require('../services/authService');
+
+function refrescarCookiePersistente(req, res, usuario) {
+  if (!usuario?._sesion_persistente) return;
+  res.cookie('duvly_session', cookies(req), {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict',
+    path: '/', maxAge: REMEMBER_SESSION_MS,
+  });
+}
+
 
 function cookies(req) {
   const value = req.headers.cookie || '';
@@ -12,6 +21,8 @@ async function autenticar(req, res, next) {
   try {
     const user = await buscarSesion(cookies(req));
     if (!user) return res.status(401).json({ error: 'Debes iniciar sesión' });
+    refrescarCookiePersistente(req, res, user);
+    delete user._sesion_persistente;
     req.usuario = user;
     next();
   } catch (err) { next(err); }
@@ -44,6 +55,8 @@ function protegerPaginas(req, res, next) {
       if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(ruta)) {
         return res.status(403).send('Sin permisos para esta pantalla');
       }
+      refrescarCookiePersistente(req, res, usuario);
+      delete usuario._sesion_persistente;
       req.usuario = usuario;
       next();
     }).catch(next);

@@ -41,7 +41,7 @@ router.post('/auth/login', async (req, res, next) => {
     const coincide = await verificarPassword(password, user?.password_hash || hashDeRelleno);
     const good = user && coincide && !(restaurante.soloAdministradores && user.rol === 'mesero');
     if (!good) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
-    const recordar = user.rol === 'mesero' && !user.password_temporal && req.body.recordar === true;
+    const recordar = !user.password_temporal && req.body.recordar === true;
     const token = await crearSesion(user.id, recordar);
     cookie(res, token, recordar ? REMEMBER_SESSION_MS : undefined);
     res.json({ id: user.id, nombre: user.nombre, rol: user.rol, password_temporal: user.password_temporal });
@@ -51,7 +51,7 @@ router.post('/auth/login', async (req, res, next) => {
 router.post('/auth/logout', autenticar, async (req, res, next) => {
   try {
     await revocarSesion(cookies(req));
-    res.clearCookie('duvly_session', { path: '/' });
+    res.clearCookie('duvly_session', { path: '/', httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
     res.json({ ok: true });
   } catch (err) { next(err); }
 });
@@ -77,7 +77,7 @@ router.post('/auth/cambiar-password', autenticar, async (req, res, next) => {
       return true;
     });
     if (!aplicada) return res.status(409).json({ error: 'La contraseña cambió. Iniciá sesión de nuevo.' });
-    res.clearCookie('duvly_session', { path: '/' });
+    res.clearCookie('duvly_session', { path: '/', httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
     res.json({ ok: true, mensaje: 'Contraseña actualizada. Inicia sesión de nuevo.' });
   } catch (err) {
     if (err.code === 'PASSWORD_INVALIDA') return res.status(400).json({ error: err.message });
