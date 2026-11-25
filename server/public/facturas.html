@@ -39,6 +39,22 @@
     .recibo hr { border-top:1px dashed #999; }
   }
 </style>
+  <link rel="stylesheet" href="/css/nav-lateral.css?v=58">
+<style id="duvly-estilo-menu-critico">
+/* Duvly Fase 58: protección contra hojas de estilo viejas o ausentes. */
+html body .barra-superior {display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;}
+html body .barra-superior .marca {flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}
+html body .barra-superior .menu-toggle {display:inline-flex!important;align-items:center;justify-content:center;width:48px;height:46px;flex:none;margin-left:auto;cursor:pointer;border:1px solid #c9ae85;border-radius:11px;background:transparent;color:inherit;font-size:23px;}
+html body .barra-superior .nav.duvly-menu-derecho {position:fixed!important;inset:0 0 0 auto!important;left:auto!important;right:0!important;top:0!important;bottom:0!important;width:min(360px,90vw)!important;max-width:360px!important;height:100dvh!important;display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:8px!important;margin:0!important;padding:20px 18px!important;border-radius:0!important;overflow-y:auto!important;background:var(--duvly-superficie,#fffaf5)!important;box-shadow:-15px 0 55px #0004!important;z-index:2002!important;box-sizing:border-box!important;transform:translateX(110%)!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:transform .22s ease,opacity .22s ease,visibility .22s!important;}
+html body .barra-superior .nav.duvly-menu-derecho.menu-abierto {transform:translateX(0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
+html body .barra-superior .nav.duvly-menu-derecho a {display:flex!important;align-items:center!important;width:100%!important;margin:0!important;padding:13px 15px!important;min-height:48px!important;border:0!important;border-radius:10px!important;box-sizing:border-box!important;text-decoration:none!important;}
+html body .barra-superior .nav.duvly-menu-derecho .nav-salir {width:100%!important;align-self:stretch!important;min-height:48px!important;}
+html body #duvly-fondo-menu {position:fixed!important;inset:0!important;z-index:2001!important;background:rgba(0,0,0,.5);display:none;cursor:pointer;border:0;}
+html body #duvly-fondo-menu.visible {display:block!important;}
+html body.duvly-menu-visible {overflow:hidden!important;}
+.duvly-menu-cabecera {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0 16px;border-bottom:1px solid #dbcbb5;margin-bottom:6px;width:100%;font-size:18px;}
+.duvly-cerrar-menu {width:44px;height:44px;flex:none;font-size:26px;cursor:pointer;border-radius:10px;border:1px solid #d6c5ac;background:transparent;color:inherit;}
+</style>
 </head>
 <body>
   <div class="barra-superior">
@@ -111,7 +127,7 @@
   <script src="/js/rotulos.js"></script>
   <script src="/config-restaurante.js"></script><script src="/js/tema.js"></script>
   <script src="/js/api.js"></script>
-  <script src="/js/nav.js"></script>
+  <script src="/js/nav.js?v=58"></script>
   <script src="/js/dialogos.js"></script>
   <script src="/js/factura-pdf.js"></script>
   <script>

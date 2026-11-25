@@ -1,7 +1,7 @@
-const CACHE = 'duvly-contingencia-v11';
+const CACHE = 'duvly-contingencia-v12';
 const ARCHIVOS = ['/contingencia.html', '/cuenta-offline-shell', '/js/contingencia-db.js',
   '/js/contingencia.js', '/js/pwa.js', '/js/rotulos.js', '/js/nombres-productos.js', '/config-restaurante.js',
-  '/js/tema.js', '/js/api.js', '/js/nav.js', '/js/dialogos.js', '/css/estilo.css'];
+  '/js/tema.js', '/js/api.js', '/js/nav.js', '/js/dialogos.js', '/css/estilo.css', '/css/nav-lateral.css'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
 });
@@ -22,6 +22,8 @@ self.addEventListener('fetch', event => {
       return res;
     }).catch(async () => (await caches.open(CACHE)).match(alterno)));
   } else if (ARCHIVOS.includes(url.pathname)) {
-    event.respondWith(caches.open(CACHE).then(cache => cache.match(url.pathname)).then(saved => saved || fetch(req)));
+    if (['/js/nav.js', '/css/nav-lateral.css'].includes(url.pathname)) {
+      event.respondWith(fetch(req).then(res => { if (res.ok) caches.open(CACHE).then(cache => cache.put(url.pathname, res.clone())).catch(() => {}); return res; }).catch(() => caches.open(CACHE).then(cache => cache.match(url.pathname))));
+    } else event.respondWith(caches.open(CACHE).then(cache => cache.match(url.pathname)).then(saved => saved || fetch(req)));
   }
 });

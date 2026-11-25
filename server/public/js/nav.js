@@ -7,6 +7,7 @@ function alternarMenu() {
   const mostrar = !nav.classList.contains('menu-abierto');
   nav.classList.toggle('menu-abierto', mostrar);
   nav.setAttribute('aria-hidden', String(!mostrar));
+  nav.inert = !mostrar;
   const boton = document.querySelector('.barra-superior .menu-toggle');
   boton?.setAttribute('aria-expanded', String(mostrar));
   boton?.setAttribute('aria-label', mostrar ? 'Cerrar menú' : 'Abrir menú');
@@ -24,10 +25,12 @@ document.addEventListener('DOMContentLoaded', () => {
   nav.classList.add('duvly-menu-derecho');
   nav.setAttribute('aria-label', 'Navegación principal');
   nav.setAttribute('aria-hidden', 'true');
+  nav.inert = true;
   const boton = barra.querySelector('.menu-toggle') || document.createElement('button');
   boton.type = 'button';
   boton.classList.add('menu-toggle');
   boton.textContent = '☰';
+  boton.title = 'Abrir menú';
   boton.removeAttribute('onclick');
   boton.setAttribute('aria-controls', nav.id);
   boton.setAttribute('aria-expanded', 'false');
@@ -66,6 +69,9 @@ document.addEventListener('DOMContentLoaded', () => {
   nav.addEventListener('click', (e) => {
     if (e.target.closest('a[href]')) {
       nav.classList.remove('menu-abierto');
+      nav.inert = true;
+      nav.setAttribute('aria-hidden', 'true');
+      boton.setAttribute('aria-expanded', 'false');
       document.body.classList.remove('duvly-menu-visible');
       fondo.classList.remove('visible');
     }
