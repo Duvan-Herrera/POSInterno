@@ -1,72 +1,80 @@
-/* Duvly: navegación lateral derecha para los cinco locales, sin alterar la interfaz del dueño. */
-body .barra-superior { position:relative; z-index:auto; flex-wrap:nowrap; min-height:72px; }
-body .barra-superior .marca { min-width:0; max-width:calc(100% - 72px); overflow-wrap:anywhere; }
-body .barra-superior .menu-toggle {
-  display:inline-flex!important; align-items:center; justify-content:center;
-  margin-left:auto; flex:0 0 auto; width:48px; height:46px; font-size:23px; font-weight:650;
-  background:var(--duvly-superficie,#fffaf5); color:var(--duvly-texto,#352a20);
-  border:1px solid var(--duvly-borde,#d9c49c); border-radius:12px; cursor:pointer;
+/* Duvly Fase 59. Barra izquierda: visible por defecto, cerrable y adaptable. */
+:root { --duvly-sidebar-ancho: 258px; }
+html body .barra-superior {
+ position:relative!important; display:flex!important;align-items:center!important;justify-content:flex-end!important;
+ flex-wrap:nowrap!important;gap:12px!important;min-width:0;min-height:70px;
+ padding:12px 24px!important;box-sizing:border-box!important;
 }
-body .barra-superior .menu-toggle:focus-visible,
-body .barra-superior .nav a:focus-visible,
-body .barra-superior .nav button:focus-visible { outline:3px solid var(--duvly-acento,#925c32); outline-offset:3px; }
-body .barra-superior .nav.duvly-menu-derecho {
-  display:flex!important; flex-direction:column!important; align-items:stretch!important; justify-content:flex-start!important;
-  position:fixed!important; inset:0 0 0 auto!important; top:0!important; left:auto!important; right:0!important;
-  width:min(360px, 88vw)!important; max-width:360px!important; height:100dvh!important;
-  padding:20px 18px max(24px, env(safe-area-inset-bottom))!important;
-  gap:7px!important; margin:0!important; overflow-y:auto!important; overscroll-behavior:contain;
-  z-index:1002!important; box-shadow:-18px 0 55px rgba(0,0,0,.22);
-  background:var(--duvly-superficie,#fffaf5)!important;
-  border-left:1px solid var(--duvly-borde,#d9c49c)!important; border-bottom:0!important;
-  transform:translateX(104%); opacity:0; visibility:hidden; pointer-events:none;
-  transition:transform .23s ease, opacity .23s ease, visibility .23s;
+html body .barra-superior .marca.duvly-marca-derecha {
+ order:2!important;flex:0 1 auto!important;max-width:min(65vw,600px)!important;
+ text-align:right!important; margin:0 0 0 auto!important;overflow-wrap:anywhere;
 }
-body .barra-superior .nav.duvly-menu-derecho.menu-abierto {
-  transform:translateX(0); opacity:1; visibility:visible; pointer-events:auto;
+html body .barra-superior .menu-toggle {
+ order:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ position:relative!important;flex:none!important;width:46px!important;height:44px!important;
+ margin:0 auto 0 0!important;padding:0!important;line-height:1!important;font-size:26px!important;
+ font-family:inherit!important;cursor:pointer!important;border:1px solid var(--duvly-borde,#cabba6)!important;
+ border-radius:11px!important;background:var(--duvly-superficie,#fffaf5)!important;color:var(--duvly-texto,#473326)!important;
 }
-body .barra-superior .nav.duvly-menu-derecho a,
-html[data-tema="dueno"] body .barra-superior .nav.duvly-menu-derecho a {
-  display:flex; width:100%; margin:0!important; padding:13px 15px!important; min-height:48px;
-  border:1px solid transparent!important; border-radius:11px!important;
-  color:var(--duvly-texto,#493222)!important; font-size:16px; font-weight:600;
-  text-decoration:none; overflow-wrap:anywhere; align-items:center;
+html body .barra-superior .nav.duvly-menu-izquierdo {
+ position:fixed!important;top:0!important;left:0!important;right:auto!important;bottom:0!important;
+ width:var(--duvly-sidebar-ancho)!important;max-width:85vw!important;height:100dvh!important;
+ z-index:2100!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+ flex-wrap:nowrap!important;align-items:stretch!important;justify-content:flex-start!important;
+ overflow-y:auto!important;overscroll-behavior:contain!important;
+ padding:22px 15px max(22px,env(safe-area-inset-bottom))!important;gap:7px!important;
+ margin:0!important;border-radius:0!important;border-right:1px solid var(--duvly-borde,#dfd4c2)!important;
+ background:var(--duvly-superficie,#fffaf5)!important;color:var(--duvly-texto,#463228)!important;
+ box-shadow:5px 0 28px rgba(0,0,0,.06)!important;
+ transform:translateX(0)!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+ transition:transform .2s ease!important;
 }
-body .barra-superior .nav.duvly-menu-derecho a:hover { background:color-mix(in srgb, var(--duvly-acento,#976c48) 10%, transparent); }
-body .barra-superior .nav.duvly-menu-derecho a.activo {
-  background:color-mix(in srgb, var(--duvly-acento,#976c48) 13%, transparent)!important;
-  border-left:4px solid var(--duvly-acento,#976c48)!important;
+html.duvly-sidebar-cerrado body .barra-superior .nav.duvly-menu-izquierdo {
+ transform:translateX(-105%)!important;visibility:hidden!important;pointer-events:none!important;
 }
-body .barra-superior .nav.duvly-menu-derecho .nav-salir {
-  width:100%; min-height:48px; margin:12px 0 0!important; text-align:center; justify-content:center; align-self:stretch!important;
+html body .barra-superior .nav.duvly-menu-izquierdo .duvly-menu-cabecera {
+ display:flex!important;align-items:center!important;justify-content:space-between!important;flex:none!important;
+ width:100%!important;box-sizing:border-box!important;gap:8px!important;
+ padding:0 3px 16px!important;margin-bottom:7px!important;border-bottom:1px solid var(--duvly-borde,#dfd4c2)!important;
+ font-size:17px!important;
 }
-.duvly-menu-cabecera { display:flex; align-items:center; justify-content:space-between; gap:12px;
-  padding:3px 0 17px; margin:0 0 8px; border-bottom:1px solid var(--duvly-borde,#d9c49c);
-  color:var(--duvly-texto,#392920); font-size:18px; }
-.duvly-cerrar-menu { flex:0 0 auto; font-size:28px; width:44px; height:44px; line-height:1;
-  color:inherit; background:transparent; border:1px solid var(--duvly-borde,#d9c49c);
-  border-radius:10px; cursor:pointer; }
-#duvly-fondo-menu { display:none; position:fixed; inset:0; z-index:1001; border:0; padding:0;
-  background:rgba(0,0,0,.48); cursor:pointer; }
-#duvly-fondo-menu.visible { display:block; }
-body.duvly-menu-visible { overflow:hidden!important; }
-@media (max-width:480px) {
-  body .barra-superior { padding:12px 14px; }
-  body .barra-superior .marca { max-width:calc(100% - 64px); font-size:clamp(16px, 4.5vw, 19px); }
+html body .barra-superior .nav.duvly-menu-izquierdo .duvly-cerrar-menu {
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;
+ width:40px!important;height:40px!important;padding:0!important;font-size:25px!important;
+ border:1px solid var(--duvly-borde,#dfd4c2)!important;border-radius:9px!important;background:transparent!important;color:inherit!important;cursor:pointer!important;
+}
+html body .barra-superior .nav.duvly-menu-izquierdo a {
+ display:flex!important;align-items:center!important;flex:none!important;gap:11px!important;
+ width:100%!important;min-height:46px!important;max-width:none!important;
+ margin:0!important;padding:12px!important;box-sizing:border-box!important;
+ border:1px solid transparent!important;border-radius:10px!important;
+ color:var(--duvly-texto,#463228)!important;text-decoration:none!important;font-size:14px!important;
+ font-weight:600!important;white-space:normal!important;overflow-wrap:anywhere!important;
+}
+html body .barra-superior .nav.duvly-menu-izquierdo a:hover {background:color-mix(in srgb,var(--duvly-acento,#93613a) 10%,transparent)!important;}
+html body .barra-superior .nav.duvly-menu-izquierdo a.activo {
+ background:color-mix(in srgb,var(--duvly-acento,#93613a) 14%,transparent)!important;
+ border-left:4px solid var(--duvly-acento,#93613a)!important;
+}
+.duvly-nav-icon {display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px!important;font-size:19px;font-weight:400;}
+html body .barra-superior .nav.duvly-menu-izquierdo .nav-salir {
+ flex:none!important;align-self:stretch!important;width:100%!important;min-height:48px!important;
+ margin:12px 0 0!important;cursor:pointer!important;
+}
+html:not(.duvly-sidebar-cerrado) body {padding-left:var(--duvly-sidebar-ancho)!important;transition:padding-left .2s ease;}
+html.duvly-sidebar-cerrado body {padding-left:0!important;transition:padding-left .2s ease;}
+html body #duvly-fondo-menu {display:none!important;}
+html body .barra-superior .menu-toggle:focus-visible,
+html body .barra-superior .nav.duvly-menu-izquierdo a:focus-visible,
+html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outline:3px solid var(--duvly-acento,#93613a)!important;outline-offset:2px;}
+@media(max-width:760px) {
+ :root {--duvly-sidebar-ancho:min(258px,84vw);}
+ html:not(.duvly-sidebar-cerrado) body {padding-left:0!important;}
+ html body .barra-superior .nav.duvly-menu-izquierdo {box-shadow:12px 0 38px rgba(0,0,0,.22)!important;}
+ html body .barra-superior {padding:12px 14px!important;min-height:64px!important;}
+ html body .barra-superior .marca.duvly-marca-derecha {font-size:clamp(14px,3.3vw,18px)!important;}
+ html body .barra-superior .nav.duvly-menu-izquierdo {padding:16px 12px!important;}
 }
 @media (prefers-reduced-motion:reduce) {
-  body .barra-superior .nav.duvly-menu-derecho { transition:none; }
+ html body .barra-superior .nav.duvly-menu-izquierdo {transition:none!important;}
 }
-
-/* Fase 58: priorizar la navegación lateral sobre reglas antiguas de .nav y temas. */
-html body .barra-superior { display:flex!important; align-items:center!important; flex-wrap:nowrap!important; justify-content:space-between!important; gap:12px!important; min-width:0; }
-html body .barra-superior .marca { flex:1 1 auto; min-width:0; max-width:none!important; }
-html body .barra-superior .menu-toggle { display:inline-flex!important; order:3!important; position:relative; z-index:2; width:48px!important; height:46px!important; padding:0!important; line-height:1!important; font-family:inherit; }
-html body .barra-superior .nav.duvly-menu-derecho { order:4; display:flex!important; flex-wrap:nowrap!important; flex-direction:column!important; align-items:stretch!important; position:fixed!important; top:0!important; left:auto!important; right:0!important; bottom:0!important; width:min(360px,90vw)!important; max-width:360px!important; height:100dvh!important; border-radius:0!important; margin:0!important; padding:20px 18px max(20px,env(safe-area-inset-bottom))!important; transform:translateX(110%)!important; opacity:0!important; visibility:hidden!important; pointer-events:none!important; z-index:2002!important; box-sizing:border-box!important; overflow:auto!important; background:var(--duvly-superficie,#fffaf5)!important; box-shadow:-15px 0 50px rgba(0,0,0,.22)!important; }
-html body .barra-superior .nav.duvly-menu-derecho.menu-abierto { transform:translateX(0)!important; opacity:1!important; visibility:visible!important; pointer-events:auto!important; }
-html body .barra-superior .nav.duvly-menu-derecho a, html[data-tema] body .barra-superior .nav.duvly-menu-derecho a { display:flex!important; align-items:center!important; width:100%!important; max-width:none!important; min-height:48px!important; margin:0!important; padding:13px 15px!important; border-bottom:0!important; border-radius:11px!important; text-decoration:none!important; box-sizing:border-box!important; }
-html body .barra-superior .nav.duvly-menu-derecho .duvly-menu-cabecera { flex:none!important; width:100%; box-sizing:border-box; }
-html body .barra-superior .nav.duvly-menu-derecho .nav-salir { width:100%!important; min-height:48px!important; align-self:stretch!important; }
-html body #duvly-fondo-menu { z-index:2001!important; }
-html body #duvly-fondo-menu.visible { display:block!important; }
-@media(max-width:600px) { html body .barra-superior { padding:12px 15px!important; } html body .barra-superior .marca { font-size:clamp(15px,4.3vw,20px)!important; } }
