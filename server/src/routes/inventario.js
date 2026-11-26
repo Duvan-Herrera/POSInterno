@@ -36,6 +36,18 @@ router.post('/insumos/:id/consumo-interno', async (req, res) => {
   }
 });
 
+// Consumo interno desde varias filas de existencias: operación atómica.
+router.post('/insumos/consumo-interno-multiple', async (req, res) => {
+  try {
+    const reportes = await inventarioService.registrarConsumoInternoMultiple(
+      req.body?.consumos, req.body?.motivo ?? ''
+    );
+    res.json({ reportes });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Busca en el historial de consumo interno
 router.get('/consumos-internos', async (req, res) => {
   const { desde, hasta, texto } = req.query;

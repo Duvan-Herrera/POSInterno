@@ -181,6 +181,61 @@ async function registrarConsumoInterno(insumoId, cantidad, motivo) {
   return { nombre: insumo.nombre, cantidad, stockAnterior: insumo.stock_actual, stockNuevo };
 }
 
+// Registra en una sola transacción todos los consumos internos indicados desde
+// las filas de existencias. El stock nunca se vuelve negativo por este flujo.
+async function registrarConsumoInternoMultiple(consumos, motivo) {
+  if (!Array.isArray(consumos) || consumos.length === 0 || consumos.length > 200) {
+    throw new Error('Selecciona entre 1 y 200 productos');
+  }
+  if (typeof motivo !== 'string' || motivo.length > 200) {
+    throw new Error('El motivo no puede superar 200 caracteres');
+  }
+  const ids = new Set();
+  for (const item of consumos) {
+    if (!item || !Number.isSafeInteger(item.insumo_id) || item.insumo_id <= 0 ||
+        typeof item.cantidad !== 'number' || !Number.isFinite(item.cantidad) ||
+        item.cantidad <= 0 || item.cantidad > 1000000) {
+      throw new Error('Revisa los productos y las cantidades');
+    }
+    if (ids.has(item.insumo_id)) throw new Error('No repitas el mismo producto');
+    ids.add(item.insumo_id);
+  }
+
+  return transaccion(async tx => {
+    const reportes = [];
+    // Bloqueo ordenado: evita conflictos si dos tablets registran consumo a la vez.
+    for (const item of [...consumos].sort((a, b) => a.insumo_id - b.insumo_id)) {
+      const insumo = await tx.get(
+        'SELECT * FROM insumos WHERE id = $1 AND activo = 1 FOR UPDATE',
+        [item.insumo_id]
+      );
+      if (!insumo) throw new Error('Producto no encontrado en inventario');
+      if (insumo.bar_gestionado && !Number.isSafeInteger(item.cantidad)) {
+        throw new Error(`Indica unidades o botellas enteras para ${insumo.nombre}`);
+      }
+      if (Number(insumo.stock_actual) < item.cantidad) {
+        throw new Error(`No hay suficientes existencias de ${insumo.nombre}`);
+      }
+      await tx.run(
+        `UPDATE insumos SET stock_actual = stock_actual - $1,
+         consumo_interno = consumo_interno + $1 WHERE id = $2`,
+        [item.cantidad, item.insumo_id]
+      );
+      await tx.run(
+        `INSERT INTO consumos_internos (insumo_id, nombre_insumo, cantidad, motivo)
+         VALUES ($1,$2,$3,$4)`,
+        [item.insumo_id, insumo.nombre, item.cantidad, motivo.trim() || 'Consumo interno']
+      );
+      reportes.push({
+        nombre: insumo.nombre, cantidad: item.cantidad,
+        stockAnterior: Number(insumo.stock_actual),
+        stockNuevo: Number(insumo.stock_actual) - item.cantidad,
+      });
+    }
+    return reportes;
+  });
+}
+
 async function buscarConsumosInternos({ desde, hasta, texto }) {
   let sql = 'SELECT * FROM consumos_internos WHERE 1=1';
   const params = [];
@@ -211,5 +266,6 @@ module.exports = {
   marcarCorreoRelleno,
   obtenerRellenosDeHoy,
   registrarConsumoInterno,
+  registrarConsumoInternoMultiple,
   buscarConsumosInternos,
 };

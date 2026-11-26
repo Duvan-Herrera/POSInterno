@@ -12,6 +12,12 @@
   .alta-producto label:first-child{flex-basis:200px}
   .alta-producto input,.alta-producto select{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:42px}
   .alta-producto button{min-height:42px}
+
+  .duvly-cantidades-fila { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; width:100%; }
+  .duvly-control-cantidad { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; min-width:116px; flex:1 1 116px; }
+  .duvly-control-cantidad input { width:100%; max-width:150px; box-sizing:border-box; min-height:43px; padding:8px; text-align:center; border-radius:8px; }
+  .inventario-producto-controles { width:min(100%,350px); max-width:100%; }
+  @media(max-width:700px) { .inventario-producto-controles { width:100%; align-items:stretch!important; } .duvly-cantidades-fila { justify-content:stretch; } .duvly-control-cantidad input { max-width:none; } }
 </style>
   <link rel="stylesheet" href="/css/nav-lateral.css?v=59">
 <style id="duvly-estilo-menu-critico">/* Duvly Fase 59. Barra izquierda: visible por defecto, cerrable y adaptable. */
@@ -154,11 +160,11 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       <div class="grid-botones-existencias">
         <button class="boton info" onclick="enviarInformeVentas()">Enviar informe de lo vendido</button>
         <button class="boton info" onclick="enviarInformeReabastecimiento()">Enviar informe de reabastecimiento de hoy</button>
-        <button class="boton advertencia" onclick="abrirConsumoInterno()">Consumo Interno / Dueño</button>
+        <button id="boton-registrar-consumos" class="boton advertencia" onclick="confirmarConsumoInternoMultiple()">Registrar consumo interno</button>
         <button class="boton" onclick="confirmarRellenarTodos()">Rellenar Stock</button>
       </div>
     </div>
-    <p style="font-size:13px; color:#7a6650; margin-top:8px;">Ingresá las cantidades recibidas y seleccioná «Rellenar Stock».</p>
+    <p style="font-size:13px; color:#7a6650; margin-top:8px;">Usá «Llegó» para sumar existencias o «Consumo interno» para descontar productos sin registrar una venta.</p>
     <div id="categorias"></div>
   </div>
 
@@ -201,23 +207,6 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       <div style="display:flex; gap:8px;">
         <button class="boton advertencia" onclick="guardarCorreccionInicial()">Sí, reiniciar con este número</button>
         <button class="boton secundario" onclick="document.getElementById('modal-corregir-inicial').style.display='none'">Cancelar</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="modal-consumo" class="modal-fondo" style="display:none;">
-    <div class="modal">
-      <h3 style="margin-top:0;">Consumo Interno / Dueño</h3>
-      <p style="font-size:13px; color:#7a6650;">Descuenta el producto del inventario real, pero <strong>no</strong> cuenta como venta ni suma al contador de "Vendidas".</p>
-      <label style="font-size:13px;">Producto</label>
-      <select id="consumo-producto" style="width:100%; margin-bottom:10px;"></select>
-      <label style="font-size:13px;">Cantidad</label>
-      <input type="number" id="consumo-cantidad" min="1" style="width:100%; margin-bottom:10px;">
-      <label style="font-size:13px;">Motivo</label>
-      <input type="text" id="consumo-motivo" style="width:100%; margin-bottom:14px;">
-      <div style="display:flex; gap:8px;">
-        <button class="boton" onclick="confirmarConsumoInterno()">Registrar</button>
-        <button class="boton secundario" onclick="document.getElementById('modal-consumo').style.display='none'">Cancelar</button>
       </div>
     </div>
   </div>
@@ -312,9 +301,13 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
               </div>
             </div>
             <div class="inventario-producto-controles" style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <label style="font-size:11px; color:#7a6650;">Llegó:</label>
-                <input type="number" min="0" data-insumo="${insumo.id}" class="input-rellenar-fila" style="width:70px; text-align:center;">
+              <div class="duvly-cantidades-fila">
+                <label class="duvly-control-cantidad">Llegó
+                  <input type="number" min="0" step="1" inputmode="numeric" data-insumo="${insumo.id}" class="input-rellenar-fila" aria-label="Unidades recibidas de ${escaparInventario(insumo.nombre)}">
+                </label>
+                <label class="duvly-control-cantidad">Consumo interno
+                  <input type="number" min="0" step="1" inputmode="numeric" data-insumo="${insumo.id}" class="input-consumo-fila" aria-label="Unidades de consumo interno de ${escaparInventario(insumo.nombre)}">
+                </label>
               </div>
               <div class="acciones-inventario">
                 ${insumo.bar_por_trago ? `<button class="boton secundario pequeno" onclick="configurarBar(${insumo.id})">Configurar botella</button>` : ''}
@@ -352,39 +345,44 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       return Number(valor % 1 === 0 ? valor : valor.toFixed(2));
     }
 
-    // --- Consumo Interno / Dueño: descuenta stock real, sin contar como venta ---
-    function abrirConsumoInterno() {
-      const select = document.getElementById('consumo-producto');
-      select.innerHTML = insumos
-        .map((i) => `<option value="${i.id}">${escaparInventario(i.nombre)} (quedan ${formatoNumero(i.stock_actual)} ${escaparInventario(i.unidad_medida)})</option>`)
-        .join('');
-      document.getElementById('consumo-cantidad').value = '';
-      document.getElementById('consumo-motivo').value = '';
-      document.getElementById('modal-consumo').style.display = 'flex';
-    }
-
-    async function confirmarConsumoInterno() {
-      const insumoId = Number(document.getElementById('consumo-producto').value);
-      const cantidad = Number(document.getElementById('consumo-cantidad').value);
-      const motivo = document.getElementById('consumo-motivo').value.trim();
-
-      if (!cantidad || cantidad <= 0) {
-        avisar('Ingresa la cantidad que se consumió.');
+    // Consumo interno se anota directamente al lado de cada producto, sin select.
+    async function confirmarConsumoInternoMultiple() {
+      const entradas = Array.from(document.querySelectorAll('.input-consumo-fila'));
+      if (entradas.some((input) => input.value.trim() !== '' &&
+        (!Number.isSafeInteger(Number(input.value)) || Number(input.value) < 0))) {
+        await avisar('Ingresá cantidades enteras y no negativas.');
         return;
       }
-
+      const consumos = entradas.map((input) => ({
+        insumo_id: Number(input.dataset.insumo), cantidad: Number(input.value),
+      })).filter((item) => item.cantidad > 0);
+      if (!consumos.length) {
+        await avisar('Indicá la cantidad consumida junto a uno o varios productos.');
+        return;
+      }
+      const detalle = consumos.map((item) => {
+        const producto = insumos.find((i) => i.id === item.insumo_id);
+        return `${producto.nombre}: −${formatoNumero(item.cantidad)}`;
+      }).join('\n');
       const confirmado = await confirmarAccion(
-        `¿Registrar consumo interno de ${cantidad}? Se descuenta del inventario pero NO cuenta como venta.`,
-        'Sí, registrar'
+        `¿Registrar consumo interno?\n\n${detalle}\n\nEstas cantidades NO cuentan como ventas.`,
+        'Registrar consumo'
       );
       if (!confirmado) return;
-
-      const resultado = await apiPost(`/insumos/${insumoId}/consumo-interno`, { cantidad, motivo });
-      document.getElementById('modal-consumo').style.display = 'none';
-      await avisar(
-        `${resultado.nombre}\n\nAntes: ${formatoNumero(resultado.stockAnterior)}\nSe consumió: ${formatoNumero(resultado.cantidad)}\nQueda: ${formatoNumero(resultado.stockNuevo)}\n\nEsto no se contó como venta.`
-      );
-      cargar();
+      const boton = document.getElementById('boton-registrar-consumos');
+      boton.disabled = true;
+      try {
+        const resultado = await apiPost('/insumos/consumo-interno-multiple', {
+          consumos, motivo: 'Consumo interno del local',
+        });
+        for (const input of entradas) input.value = '';
+        await cargar();
+        await avisar(`Se registró el consumo interno de ${resultado.reportes.length} productos. No se sumó a las ventas.`);
+      } catch (error) {
+        await avisar('No se pudo registrar el consumo: ' + error.message);
+      } finally {
+        boton.disabled = false;
+      }
     }
 
     // --- Enviar informe de lo vendido, para poder decidir cuánto pedir ---
