@@ -21,6 +21,41 @@
   .celda-edicion>span {display:block;padding:8px;font-size:13px}
   .plano-flechas {display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px}
   .plano-flechas .boton {padding:4px 8px;min-width:32px}
+
+  /* Fase 61: vista ilustrada compacta de mesas, conservando la lógica actual. */
+  .resumen-mesas {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 20px}
+  .resumen-mesas .contador {display:flex;align-items:baseline;gap:8px;padding:9px 14px;border:1px solid var(--duvly-borde,#d3c7ba);border-radius:12px;background:var(--duvly-superficie,#fff);font-size:13px}
+  .resumen-mesas .contador strong {font-size:19px}
+  .resumen-mesas .contador.libres strong {color:#16835f}
+  .resumen-mesas .contador.ocupadas strong {color:#b84b51}
+  .resumen-mesas .contador.reservadas strong {color:#956f19}
+  .zona-mesas-v61 {margin:0 0 26px}
+  .zona-mesas-v61 .seccion-titulo {margin:10px 0 14px}
+  .zona-mesas-v61 .rejilla, .zona-mesas-v61 .plano-mesas {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;overflow:visible;padding:0 0 8px}
+  .zona-mesas-v61 .celda-mesa {min-width:0;min-height:185px}
+  .zona-mesas-v61 .celda-mesa .tarjeta {height:100%;padding:8px 9px 10px;box-sizing:border-box;border-radius:15px;display:flex;align-items:center;flex-direction:column;justify-content:flex-start;gap:3px;background:var(--duvly-superficie,#fffaf5);border:1px solid var(--duvly-borde,#dac9b6);box-shadow:0 2px 9px rgba(0,0,0,.04)}
+  .zona-mesas-v61 .tarjeta.ocupada {border-color:#b76671;background:color-mix(in srgb,#b75c6b 7%,var(--duvly-superficie,#fffaf5))}
+  .zona-mesas-v61 .tarjeta.reservada {border-color:#c99b39;background:color-mix(in srgb,#c99b39 9%,var(--duvly-superficie,#fffaf5))}
+  .zona-mesas-v61 .tarjeta.mesa-seleccionada {outline:3px solid var(--duvly-acento,#876144)}
+  .zona-mesas-v61 .mesa-abrir {display:flex;align-items:center;flex-direction:column;gap:4px;justify-content:flex-start;padding:0;width:100%;min-height:124px;border:0;background:transparent;color:inherit;cursor:pointer;text-align:center}
+  .zona-mesas-v61 .mesa-abrir:hover .mesa-dibujo {transform:translateY(-3px) scale(1.025)}
+  .zona-mesas-v61 .mesa-abrir:focus-visible {outline:3px solid var(--duvly-acento,#876144);outline-offset:1px;border-radius:9px}
+  .zona-mesas-v61 .mesa-dibujo {width:min(100%,180px);height:103px;flex:none;transition:transform .15s ease;filter:drop-shadow(0 4px 2px rgba(66,43,28,.11))}
+  .zona-mesas-v61 .mesa-nombre {font-size:14px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+  .zona-mesas-v61 .etiqueta-estado {font-size:12px;font-weight:700;line-height:1.25;margin-top:1px}
+  .zona-mesas-v61 .tarjeta.libre .etiqueta-estado {color:#16835f}
+  .zona-mesas-v61 .tarjeta.ocupada .etiqueta-estado {color:#a83f50}
+  .zona-mesas-v61 .tarjeta.reservada .etiqueta-estado {color:#956f19}
+  .zona-mesas-v61 .tarjeta>.boton {margin-top:5px;width:100%;min-height:32px;white-space:normal}
+  .zona-mesas-v61 .celda-edicion .tarjeta {justify-content:center;min-height:160px}
+  .zona-mesas-v61 .celda-edicion>span {display:block;min-height:165px;border:1px dashed var(--duvly-borde,#dac9b6);border-radius:12px}
+  @media(max-width:1100px) {.zona-mesas-v61 .rejilla,.zona-mesas-v61 .plano-mesas {grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}}
+  /* El plano editable requiere exactamente cuatro columnas para sus flechas. */
+  .zona-mesas-v61.plano-en-edicion .plano-mesas {grid-template-columns:repeat(4,minmax(90px,1fr));overflow-x:auto}
+  @media(max-width:700px) {.zona-mesas-v61 .rejilla,.zona-mesas-v61 .plano-mesas {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.zona-mesas-v61 .mesa-dibujo {height:86px}.zona-mesas-v61 .mesa-abrir {min-height:109px}.zona-mesas-v61 .celda-mesa {min-height:171px}.zona-mesas-v61 .celda-mesa .tarjeta {padding:7px}}
+  @media(max-width:360px) {.zona-mesas-v61 .rejilla,.zona-mesas-v61 .plano-mesas {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+  @media(prefers-reduced-motion:reduce) {.zona-mesas-v61 .mesa-dibujo {transition:none}}
+
 </style>
   <link rel="manifest" href="/app.webmanifest">
   <link rel="apple-touch-icon" href="/app-icon.png">
@@ -134,6 +169,7 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       <button class="boton secundario pequeno" onclick="limpiarSeleccion()">Cancelar</button>
     </div>
 
+    <div id="resumen-mesas" class="resumen-mesas" role="status" aria-live="polite"></div>
     <div id="zonas"></div>
   </div>
 
@@ -222,7 +258,63 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       renderizar();
       document.querySelector('[data-zona="' + zona.id + '"][data-celda="' + hasta + '"] button:not([disabled])')?.focus();
     }
+    // SVG construido localmente, sin imágenes externas ni dependencias.
+    function dibujoMesa(punto) {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 200 118');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.classList.add('mesa-dibujo');
+      const add = (tag, attrs, parent=svg) => {
+        const el = document.createElementNS(svgNS, tag);
+        Object.entries(attrs).forEach(([key,value]) => el.setAttribute(key,String(value)));
+        parent.append(el);
+        return el;
+      };
+      const silla = (x,y,rot=0) => {
+        const g=add('g',{transform:`translate(${x} ${y}) rotate(${rot})`});
+        add('rect',{x:-11,y:-9,width:22,height:20,rx:5,fill:'#8b675e'},g);
+        add('rect',{x:-9,y:-8,width:18,height:16,rx:4,fill:'#bc8b78'},g);
+        add('rect',{x:-10,y:10,width:20,height:5,rx:2,fill:'#74504a'},g);
+      };
+      const capacidad=Math.max(1,Math.min(12,Number(punto.capacidad)||4));
+      const barra=punto.tipo==='barra';
+      const rectangular= !barra && capacidad>=6;
+      add('ellipse',{cx:100,cy:66,rx:91,ry:49,fill:'#7c5d51','fill-opacity':'.10'});
+      if (barra) {
+        for(let i=0;i<Math.min(3,capacidad);i++) silla(68+i*31,99,0);
+        add('rect',{x:21,y:29,width:158,height:48,rx:12,fill:'#9a663e',stroke:'#79502e','stroke-width':2});
+        add('rect',{x:26,y:32,width:148,height:39,rx:10,fill:'#deb07b'});
+      } else if(rectangular) {
+        for(let i=0;i<Math.min(4,Math.ceil(capacidad/2));i++) {silla(48+i*35,15,180);silla(48+i*35,104,0)}
+        add('rect',{x:24,y:30,width:152,height:60,rx:13,fill:'#9a663e',stroke:'#79502e','stroke-width':2});
+        add('rect',{x:29,y:35,width:142,height:49,rx:11,fill:'#deb07b'});
+      } else if(capacidad<=2) {
+        silla(100,14,180);silla(100,103,0);
+        add('rect',{x:67,y:28,width:66,height:64,rx:12,fill:'#9a663e',stroke:'#79502e','stroke-width':2});
+        add('rect',{x:71,y:32,width:58,height:56,rx:10,fill:'#deb07b'});
+      } else {
+        silla(100,12,180);silla(100,106,0);silla(34,59,90);silla(166,59,-90);
+        add('circle',{cx:100,cy:59,r:43,fill:'#9a663e',stroke:'#79502e','stroke-width':2});
+        add('circle',{cx:100,cy:57,r:39,fill:'#deb07b'});
+      }
+      for (const [x,y] of (barra?[[70,52],[100,52],[130,52]]:[[86,49],[112,64],[90,74]]))
+        add('circle',{cx:x,cy:y,r:2.5,fill:'#fff0d8'});
+      return svg;
+    }
+    function renderizarResumen() {
+      const cantidades = {libre:0,ocupada:0,reservada:0};
+      for (const punto of puntosActuales) if (Object.hasOwn(cantidades,punto.estado)) cantidades[punto.estado]++;
+      const cont = document.getElementById('resumen-mesas');
+      cont.replaceChildren();
+      for (const [estado,titulo] of [['libre','Libres'],['ocupada','Ocupadas'],['reservada','Reservadas']]) {
+        const item=nodo('div',null,'contador '+(estado==='libre'?'libres':estado==='ocupada'?'ocupadas':'reservadas'));
+        item.append(nodo('strong',String(cantidades[estado])),nodo('span',titulo));
+        cont.append(item);
+      }
+    }
     function renderizar() {
+      renderizarResumen();
       const contenedor = document.getElementById('zonas');
       contenedor.replaceChildren();
       const modo = document.getElementById('boton-modo');
@@ -236,7 +328,7 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
       for (const zona of zonasActuales) {
         const puntos = puntosActuales.filter(p => p.zona_id === zona.id);
         const porId = new Map(puntos.map(p => [p.id,p]));
-        const seccion = nodo('section');
+        const seccion = nodo('section',null,'zona-mesas-v61' + (editandoPlano ? ' plano-en-edicion' : ''));
         seccion.append(nodo('h2', zona.nombre, 'seccion-titulo'));
         const tienePlano = Array.isArray(zona.plano) && zona.plano.length > 0;
         const rejilla = nodo('div', null, editandoPlano || tienePlano ? 'plano-mesas' : 'rejilla');
@@ -299,7 +391,7 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
             const elegida = seleccionadas.has(id);
             tarjeta.classList.toggle('mesa-seleccionada',elegida);
             if (editandoPlano) {
-              tarjeta.append(nodo('strong',punto.etiqueta));
+              tarjeta.append(dibujoMesa(punto),nodo('strong',punto.etiqueta));
               tarjeta.draggable = !guardando;
               tarjeta.ondragstart = e => e.dataTransfer.setData('text/plain', zona.id + ':' + indice);
               const flechas = nodo('div',null,'plano-flechas');
@@ -313,7 +405,9 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
               }
               tarjeta.append(flechas);
             } else {
-              const abrir = boton(punto.etiqueta, () => ejecutar(() => manejarClic(punto)), 'mesa-abrir');
+              const abrir = boton('', () => ejecutar(() => manejarClic(punto)), 'mesa-abrir');
+              abrir.setAttribute('aria-label',(punto.tipo === 'barra' ? 'Barra ' : 'Mesa ') + punto.etiqueta + ': ' + rotulo(punto.estado));
+              abrir.append(dibujoMesa(punto),nodo('span',punto.etiqueta,'mesa-nombre'));
               abrir.id = 'mesa-' + id;
               abrir.disabled = abriendo || (modoUnir && punto.estado === 'ocupada');
               if (modoUnir) abrir.setAttribute('aria-pressed',String(elegida));
