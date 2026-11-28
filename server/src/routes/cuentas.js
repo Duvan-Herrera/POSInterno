@@ -1,5 +1,6 @@
 const express = require('express');
 const cuentaService = require('../services/cuentaService');
+const { restaurante } = require('../configRestaurante');
 const router = express.Router();
 
 // Abre una cuenta para uno o varios puntos (mesas unidas)
@@ -127,8 +128,9 @@ router.post('/cuentas/:id/items', async (req, res) => {
 });
 
 router.put('/items/:id/precio', async (req, res) => {
-  const { precio_nuevo, motivo } = req.body;
-  if (!precio_nuevo || !motivo) {
+  if (!restaurante.inventario) return res.status(404).json({ error: 'En las sodas no está disponible Ajustar precio.' });
+  const { precio_nuevo, motivo } = req.body || {};
+  if (!Number.isSafeInteger(precio_nuevo) || precio_nuevo <= 0 || precio_nuevo > 10000000 || !motivo) {
     return res.status(400).json({ error: 'precio_nuevo y motivo son obligatorios' });
   }
   try {

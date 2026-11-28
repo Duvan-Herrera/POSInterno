@@ -770,7 +770,7 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
             item.estado === 'pendiente'
               ? `<div class="fila-pedido-acciones">
                    ${item.va_a_cocina && !item.comanda_cocina_id ? `<button type="button" class="boton secundario diminuto" onclick="abrirDetalleCocina(${item.id})">${item.notas ? 'Editar detalle' : 'Agregar detalle'}</button>` : ''}
-                   <button class="boton secundario diminuto" onclick="ajustarPrecio(${item.id}, ${item.precio_unitario})">Ajustar precio</button>
+                   ${window.DUVLY_RESTAURANTE?.inventario !== false ? `<button type="button" class="boton secundario diminuto" onclick="ajustarPrecio(${item.id}, ${item.precio_unitario})">Ajustar precio</button>` : ''}
                    <button class="boton peligro diminuto" onclick="quitarItem(${item.id})">Quitar</button>
                  </div>`
               : ''
@@ -834,15 +834,34 @@ html body .barra-superior .nav.duvly-menu-izquierdo button:focus-visible {outlin
     }
 
     async function ajustarPrecio(itemId, precioActual) {
-      const nuevo = await pedirTexto('Nuevo precio para este item:', precioActual);
-      if (!nuevo) return;
+      if (window.DUVLY_RESTAURANTE?.inventario === false || editandoPedido) return;
+      const nuevo = await pedirTexto('Nuevo precio para este item:', String(precioActual));
+      if (nuevo === null || String(nuevo).trim() === '') return;
+      const precioNuevo = Number(String(nuevo).trim());
+      if (!Number.isSafeInteger(precioNuevo) || precioNuevo <= 0 || precioNuevo > 10000000) {
+        avisoPedido('Ingresá un precio válido en colones, mayor que cero.', 'error');
+        return;
+      }
+      if (precioNuevo === Number(precioActual)) return;
       const confirmado = await confirmarAccion(
-        `¿Estás seguro de cambiar el precio de ₡${formatoMoneda(precioActual)} a ₡${formatoMoneda(Number(nuevo))}?`,
+        `¿Estás seguro de cambiar el precio de ₡${formatoMoneda(precioActual)} a ₡${formatoMoneda(precioNuevo)}?`,
         'Sí, cambiar'
       );
       if (!confirmado) return;
-      await apiPut(`/items/${itemId}/precio`, { precio_nuevo: Number(nuevo), motivo: 'Ajuste manual' });
-      cargar();
+      bloquearEdicionPedido(true);
+      avisoPedido('Actualizando el precio…', 'pendiente');
+      try {
+        await apiPut(`/items/${itemId}/precio`, { precio_nuevo: precioNuevo, motivo: 'Ajuste manual' });
+        // El servidor es la fuente de verdad; no confiar en un importe local viejo.
+        ++revisionCuenta;
+        const cuenta = await apiGet(`/cuentas/${cuentaId}`);
+        aplicarCuenta(cuenta);
+        avisoPedido('Precio actualizado en la cuenta.', 'ok');
+      } catch (err) {
+        avisoPedido('No se pudo ajustar el precio: ' + err.message, 'error');
+      } finally {
+        bloquearEdicionPedido(false);
+      }
     }
 
     async function quitarItem(itemId) {

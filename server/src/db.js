@@ -355,6 +355,13 @@ async function iniciar() {
     if (await organizarBar(codigoRestaurante, transaccion)) console.log('Secciones de bebidas actualizadas');
     const { completarBebidas } = require('./catalogos/completarBebidas');
     if (await completarBebidas(codigoRestaurante, transaccion)) console.log('Bebidas adicionales cargadas');
+    const { aplicarPreciosInicialesShots } = require('./catalogos/preciosInicialesShots');
+    try {
+      const shots = await aplicarPreciosInicialesShots(codigoRestaurante, transaccion);
+      if (!shots.omitido) console.log('Precios iniciales de shots configurados:', shots.aplicados);
+    } catch (err) {
+      console.error('REVISAR: no se pudieron inicializar los precios de shots:', err.message);
+    }
   }
   await bootstrapDueno();
   await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '002_privacidad.sql'), 'utf8'));
