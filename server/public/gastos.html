@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gastos y proveedores · Duvly</title><link rel="stylesheet" href="/css/estilo.css"><link rel="stylesheet" href="/css/nav-lateral.css?v=63">
+<style>
+.gastos-contenido{max-width:1050px;margin:24px auto;padding:0 18px 38px} .gastos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gastos-tarjeta{background:var(--duvly-superficie,#fff);border:1px solid var(--duvly-borde,#ded3c5);border-radius:15px;padding:20px;margin-bottom:18px}
+.gastos-campo{display:grid;gap:6px;margin-bottom:14px}.gastos-campo label{font-weight:600;font-size:14px}
+.gastos-campo input,.gastos-campo select,.gastos-campo textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #b9ad9f;background:var(--duvly-superficie,#fff);color:inherit;font:inherit}
+.gastos-acciones{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.gastos-btn{border:0;border-radius:10px;padding:12px 18px;font-weight:700;cursor:pointer;background:#764b9a;color:#fff}.gastos-btn:disabled{opacity:.6;cursor:wait}
+.gastos-btn-sec{background:transparent;color:inherit;border:1px solid #998c80}.gastos-resumen{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}.gastos-indicador{flex:1;min-width:155px;padding:14px;border:1px solid #b9ad9f;border-radius:12px}.gastos-indicador strong{display:block;font-size:1.4rem;margin-top:6px}
+.gastos-tabla{width:100%;border-collapse:collapse}.gastos-tabla th,.gastos-tabla td{text-align:left;border-bottom:1px solid #b9ad9f;padding:11px 9px;vertical-align:top}.gastos-tabla th{font-size:.84rem}.gastos-tabla .anulado{opacity:.65;text-decoration:line-through}.gastos-scroll{overflow-x:auto}
+.gastos-mensaje{padding:12px;border-radius:9px;margin:12px 0;background:rgba(128,128,128,.12)}
+@media(max-width:650px){.gastos-grid{grid-template-columns:1fr}.gastos-tarjeta{padding:14px}.gastos-tabla{min-width:690px}}
+</style></head>
+<body><div class="barra-superior"><span class="marca">Duvly · Gastos</span><button class="menu-toggle" type="button" onclick="alternarMenu()">☰</button><nav class="nav"><a href="/">Mesas</a><a href="/reportes.html">Reportes</a></nav></div>
+<main class="gastos-contenido"><h1>Gastos y proveedores</h1><p>Registrá pagos realizados por el local. Estos movimientos <strong>no modifican las ventas ni el inventario</strong>.</p>
+<section class="gastos-tarjeta" id="zona-crear"><h2>Registrar pago a proveedor</h2><form id="form-gasto">
+<div class="gastos-grid"><div class="gastos-campo"><label for="proveedor">Proveedor</label><input id="proveedor" maxlength="120" required autocomplete="off" placeholder="Ej. Distribuidora La Central"></div>
+<div class="gastos-campo"><label for="monto">Monto pagado (₡)</label><input id="monto" type="number" min="1" step="1" max="100000000" required placeholder="25000"></div></div>
+<div class="gastos-grid"><div class="gastos-campo"><label for="metodo">Método de pago</label><select id="metodo" required><option value="efectivo">Efectivo</option><option value="sinpe">SINPE Móvil</option><option value="transferencia">Transferencia</option><option value="tarjeta">Tarjeta</option><option value="otro">Otro</option></select></div>
+<div class="gastos-campo"><label for="referencia">Referencia o comprobante (opcional)</label><input id="referencia" maxlength="120" placeholder="Número o descripción"></div></div>
+<div class="gastos-campo"><label for="concepto">¿Qué se pagó?</label><textarea id="concepto" rows="2" maxlength="250" required placeholder="Ej. Compra de bebidas, pago de factura de proveedor"></textarea></div>
+<div class="gastos-acciones"><button class="gastos-btn" id="guardar" type="submit">Registrar gasto</button><span>El pago quedará registrado con fecha y usuario.</span></div></form></section>
+<section class="gastos-tarjeta"><h2>Historial de pagos</h2><div class="gastos-grid"><div class="gastos-campo"><label for="desde">Desde</label><input type="date" id="desde"></div><div class="gastos-campo"><label for="hasta">Hasta</label><input type="date" id="hasta"></div></div><button class="gastos-btn gastos-btn-sec" id="filtrar" type="button">Consultar</button>
+<div class="gastos-resumen" style="margin-top:18px"><div class="gastos-indicador">Ventas cobradas<strong id="ventas">₡0</strong></div><div class="gastos-indicador">Gastos vigentes<strong id="total">₡0</strong></div><div class="gastos-indicador">Pagados en efectivo<strong id="efectivo">₡0</strong></div><div class="gastos-indicador">Ventas menos estos gastos<strong id="neto">₡0</strong></div><div class="gastos-indicador">Efectivo cobrado menos gastos en efectivo<strong id="caja">₡0</strong></div></div>
+<p style="font-size:.9rem;opacity:.8">Son salidas de dinero, no descuentos de facturas ni cálculo de utilidad. Para cuadrar caja hay que considerar también saldo inicial, entradas, retiros y otras operaciones.</p>
+<div id="mensaje" class="gastos-mensaje" role="status" aria-live="polite">Cargando gastos…</div><div class="gastos-scroll"><table class="gastos-tabla"><thead><tr><th>Fecha / responsable</th><th>Proveedor y concepto</th><th>Monto</th><th>Método</th><th>Estado / acción</th></tr></thead><tbody id="filas"></tbody></table></div></section></main>
+<script src="/config-restaurante.js"></script><script src="/js/tema.js"></script><script src="/js/api.js"></script><script src="/js/nav.js?v=63"></script><script src="/js/gastos.js?v=63"></script>
+</body></html>

@@ -52,7 +52,7 @@ function protegerPaginas(req, res, next) {
         return res.status(403).send('Solo el dueño puede acceder a esta pantalla');
       }
       if (restaurante.soloAdministradores && usuario.rol !== 'dueno' && ruta === '/usuarios.html') return res.redirect('/');
-      if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html'].includes(ruta)) {
+      if (usuario.rol === 'mesero' && ['/inventario.html','/informe-inventario.html','/reportes.html','/usuarios.html','/gastos.html'].includes(ruta)) {
         return res.status(403).send('Sin permisos para esta pantalla');
       }
       refrescarCookiePersistente(req, res, usuario);

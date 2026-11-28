@@ -5,6 +5,7 @@
     dueno: [
       ['Restaurantes', '/restaurantes.html', 'building-2'],
       ['Reportes de locales', '/reporte-dueno.html', 'chart-no-axes-column'],
+      ['Gastos del local', '/gastos.html', 'receipt-text'],
       ['Mi cuenta', '/mi-cuenta.html', 'user-round'],
       ['Usuarios', '/usuarios.html', 'users']
     ],
@@ -15,6 +16,7 @@
       ['Inventario', '/inventario.html', 'package'],
       ['Informe de inventario', '/informe-inventario.html', 'chart-no-axes-column'],
       ['Reportes', '/reportes.html', 'chart-column'],
+      ['Gastos y proveedores', '/gastos.html', 'receipt-text'],
       ['Cocina', '/cocina.html', 'chef-hat'],
       ['Mi cuenta', '/mi-cuenta.html', 'user-round'],
       ['Usuarios', '/usuarios.html', 'users']

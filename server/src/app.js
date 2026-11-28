@@ -140,6 +140,7 @@ app.use('/api', require('./routes/cuentas'));
 app.use('/api', require('./routes/facturas'));
 if (restaurante.inventario) app.use('/api', require('./routes/inventario'));
 app.use('/api', require('./routes/reportes'));
+app.use('/api', require('./routes/gastos'));
 
 // Sirve el frontend estático (HTML/CSS/JS sin build)
 // Cascarón estático sin datos ni credenciales. Los datos de cuenta siempre pasan por la API.

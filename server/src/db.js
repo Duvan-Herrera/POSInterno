@@ -366,6 +366,7 @@ async function iniciar() {
   await bootstrapDueno();
   await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '002_privacidad.sql'), 'utf8'));
   await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '003_sesiones_persistentes.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(__dirname, 'migrations', '004_gastos_proveedores.sql'), 'utf8'));
   await pool.query('DELETE FROM limite_acceso WHERE vence_en < NOW()');
   const limpiar = setInterval(() => {
     pool.query('DELETE FROM limite_acceso WHERE vence_en < NOW()').catch(() => console.warn('No se pudo limpiar el límite de acceso'));
