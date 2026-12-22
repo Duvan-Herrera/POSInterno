@@ -14,7 +14,8 @@ test('un reintento devuelve la misma factura y otro cobro no duplica el ítem', 
     async get(sql, params) {
       if (sql.includes('FROM cuentas WHERE id = $1 FOR UPDATE')) return { estado: almacen.cuenta };
       if (sql.includes('FROM pagos WHERE operacion_id=')) return almacen.pagos.find((p) => p.operacion_id === params[0]);
-      if (sql.includes('MAX(CAST(numero_factura')) return { n: almacen.numero };
+      if (sql.includes("TO_CHAR(NOW() AT TIME ZONE 'America/Costa_Rica','YYYYMMDD')")) return { fecha: '20261222' };
+      if (sql.includes('MAX(CAST(RIGHT(numero_factura')) return { n: almacen.numero };
       if (sql.includes('COUNT(*) AS n FROM items_cuenta')) return { n: almacen.item === 'pendiente' ? 1 : 0 };
       if (sql.includes('SELECT * FROM cuentas WHERE id')) return { grupo_id: 1 };
       return undefined;
