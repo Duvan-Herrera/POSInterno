@@ -8,6 +8,8 @@ class Elemento {
   replaceChildren(...items) { this.children = items; }
   append(...items) { this.children.push(...items); }
   focus() {}
+  setAttribute(nombre, valor) { this[nombre] = valor; }
+  removeAttribute(nombre) { delete this[nombre]; }
   addEventListener(nombre, fn) { this.eventos[nombre] = fn; }
   querySelectorAll() { return this.children.filter(n => n.dataset.cuentaId); }
 }
@@ -23,14 +25,23 @@ test('dueño consulta rango predefinido y personalizado y rechaza fechas inverti
   const document = documento();
   const porId = document.getElementById;
   const peticiones = [];
+  // Adaptación del DOM de prueba para el selector actual de tarjetas y logos.
+  for (const id of ['selector-locales', 'logo-reporte-activo', 'titulo-reporte']) porId(id);
+  porId('logo-reporte-activo').removeAttribute = () => {};
   porId('periodo-ventas-dueno').value = 'mes';
-  const contexto = {document, URLSearchParams, window:{}, apiGet:async ruta => {
-    peticiones.push(ruta);
-    return {total_vendido:34000, numero_facturas:3, platosMasVendidos:[], porMetodoPago:[]};
-  }};
-  runInNewContext(leer('public/reporte-dueno.html').match(/<script>\s*(document.querySelector\('#nombre-local'\)[\s\S]*?)<\/script>/)[1], contexto);
+  const contexto = {document, URLSearchParams, Intl, Date, Map,
+    rotulo: x => x, apiGet:async ruta => {
+      peticiones.push(ruta);
+      return { locales: [{id:'rancho', nombre:'Rancho del Marisco', estado:'ok',
+        reporte: {total_vendido:34000, numero_facturas:3, evolucion:[],
+          platosMasVendidos:[],porMetodoPago:[]} }] };
+    }};
+  const fuente = leer('public/reporte-dueno.html');
+  const codigo = [...fuente.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+  runInNewContext(codigo, contexto);
   porId('periodo-ventas-dueno').value = '7dias';
   contexto.cambiarPeriodoVentas();
+  await new Promise(setImmediate);
   const query = new URL('http://test' + peticiones.at(-1)).searchParams;
   assert.equal((Date.parse(query.get('fin'))-Date.parse(query.get('inicio')))/86400000, 6);
   contexto.seleccionarPeriodoPersonalizado();
@@ -38,7 +49,7 @@ test('dueño consulta rango predefinido y personalizado y rechaza fechas inverti
   porId('rango-desde').value='2026-10-01';
   porId('rango-hasta').value='2026-10-12';
   await contexto.cargar();
-  assert.equal(peticiones.at(-1), '/reportes/ventas-rango?inicio=2026-10-01&fin=2026-10-12');
+  assert.equal(peticiones.at(-1), '/reportes-dueno/locales?inicio=2026-10-01&fin=2026-10-12&restaurante=todos');
   assert.equal(porId('facturas').textContent,'3');
   const total = peticiones.length;
   porId('rango-hasta').value='2026-09-30';
