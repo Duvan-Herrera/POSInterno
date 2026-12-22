@@ -22,5 +22,12 @@ test('la pantalla admite mesero y administrador y redirige al dueño', async () 
     assert.equal(httpStatus,rol==='dueno'?403:undefined);
   }
   assert.match(leer('src/app.js'),/app\.get\('\/api\/cuentas-abiertas', permitir\('administrador', 'mesero'\)/);
-  assert.match(leer('public/js/nav.js'),/\['administrador', 'mesero'\]\.includes\(user\.rol\)\) \{\s*const abiertas[\s\S]+?if \(principal\) principal\.before\(abiertas\)/);
+  // El menú actual genera el acceso directo por rol, sin insertar enlaces después.
+  const nav = leer('public/js/nav.js');
+  for (const rol of ['administrador', 'mesero']) {
+    const seccion = nav.match(new RegExp(`\\b${rol}: \\[([\\s\\S]*?)\\n    \\]`));
+    assert.ok(seccion, `Falta menú de ${rol}`);
+    assert.match(seccion[1], /\['Cuentas abiertas', '\/cuentas-abiertas\.html'/);
+  }
+  assert.match(nav, /nav\.append\(a\)/);
 });
