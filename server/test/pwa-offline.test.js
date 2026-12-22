@@ -146,7 +146,11 @@ test('la PWA empaqueta su pantalla y no almacena respuestas de la API', () => {
   const archivos = [...fuente.matchAll(/'\/(contingencia\.html|js\/[\w-]+\.js)'/g)].map(m => m[1]);
   for (const f of new Set(archivos)) assert.ok(leer(f));
   assert.match(fuente,/req.method !== 'GET'/);
-  assert.doesNotMatch(fuente,/\/api\/|cache\.put/);
+  // La caché puede actualizar JS/CSS públicos; nunca debe guardar respuestas API.
+  assert.match(fuente,/ARCHIVOS\.includes\(url\.pathname\)/);
+  assert.match(fuente,/cache\.put\(url\.pathname, res\.clone\(\)\)/);
+  assert.doesNotMatch(fuente,/cache\.put\([^)]*\/api\//);
+  assert.doesNotMatch(fuente,/caches\.open\([^)]*\)\.then\([^)]*req\)/);
   for (const pagina of ['index.html','login.html','cuenta.html','reporte-dueno.html']) {
     assert.match(leer(pagina),/rel="manifest" href="\/app.webmanifest"/);
     assert.match(leer(pagina),/rel="apple-touch-icon"/);
