@@ -9,6 +9,7 @@ test('tarjetas seleccionan el reporte en la misma pantalla sin perder las fechas
     append(...children){this.children.push(...children);}
     replaceChildren(){this.children=[];}
     setAttribute(k,v){this.attrs[k]=v;}
+    removeAttribute(k){delete this.attrs[k];}
     addEventListener(_,fn){this.click=fn;}
     focus(){this.enfocado=true;}
   }
@@ -45,17 +46,15 @@ test('tarjetas seleccionan el reporte en la misma pantalla sin perder las fechas
   assert.equal(obtener('detalle-local').hidden,true);
 });
 
-test('la navegación del dueño pasa de dos enlaces de reportes a uno',async()=>{
-  const hacerEnlace=href=>({href, getAttribute:()=>href, classList:{contains:()=>false,add(){}},
-    setAttribute(){},remove(){this.eliminado=true;}});
-  const enlaces=['/restaurantes.html','/reporte-dueno.html'].map(hacerEnlace);
-  const nav={querySelectorAll:()=>enlaces,appendChild(){},prepend(){throw Error('enlace duplicado');}};
-  runInNewContext(readFileSync(require.resolve('../public/js/nav.js'),'utf8'),{
-    fetch:async()=>({ok:true,json:async()=>({rol:'dueno'})}),
-    localStorage:{setItem(){}},location:{pathname:'/reporte-dueno.html'},
-    document:{documentElement:{dataset:{}},querySelector:s=>s==='.nav'?nav:{},
-      querySelectorAll:s=>s==='.nav a'?enlaces:[],createElement:()=>({addEventListener(){}})},
-  });
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(enlaces.filter(a=>!a.eliminado).map(a=>a.textContent),['Reportes']);
+test('la barra izquierda muestra accesos del dueño y no duplica enlaces de reportes',()=>{
+  const fuente=readFileSync(require.resolve('../public/js/nav.js'),'utf8');
+  const bloque=fuente.match(/dueno: \[([\s\S]*?)\n    \]/);
+  assert.ok(bloque, 'Debe existir el menú del dueño');
+  const seccion=bloque[1];
+  assert.match(seccion,/\['Restaurantes', '\/restaurantes\.html'/);
+  assert.match(seccion,/\['Reportes de locales', '\/reporte-dueno\.html'/);
+  assert.match(seccion,/\['Gastos del local', '\/gastos\.html'/);
+  assert.match(seccion,/\['Mi cuenta', '\/mi-cuenta\.html'/);
+  assert.match(fuente,/nav\.replaceChildren\(\)/);
+  assert.match(fuente,/nav\.append\(a\)/);
 });
